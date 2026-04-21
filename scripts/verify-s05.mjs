@@ -25,6 +25,8 @@ export const requiredArtifacts = [
   '.gsd/milestones/M001/slices/S03/S03-SUMMARY.md',
   '.gsd/milestones/M001/slices/S04/S04-SUMMARY.md',
   '.gsd/milestones/M001/slices/S05/S05-EVIDENCE.md',
+  '.gsd/milestones/M001/slices/S05/S05-ASSESSMENT.md',
+  '.gsd/milestones/M001/M001-VALIDATION.md',
   'scripts/verify-s04.mjs',
 ];
 
@@ -33,6 +35,23 @@ export const requiredEvidenceSections = [
   '## Windows-host Summon and Navigation Observations',
   '## Packaged Restart and Persistence Observations',
   '## Residual Gaps',
+];
+
+export const requiredAssessmentSections = [
+  '## What Changed Since S04',
+  '## Requirement Coverage State',
+  '## Evidence State',
+  '## Closure Statement',
+  '## How To Re-run Closure',
+];
+
+export const requiredValidationSections = [
+  '## Success Criteria Checklist',
+  '## Slice Delivery Audit',
+  '## Cross-Slice Integration',
+  '## Requirement Coverage',
+  '## Verification Class Compliance',
+  '## Verdict Rationale',
 ];
 
 export const requiredEvidenceChecks = [
@@ -144,7 +163,7 @@ function assertField(section, fieldName) {
   const fieldPrefix = `- ${fieldName}:`;
   const start = section.indexOf(fieldPrefix);
   if (start < 0) {
-    throw new Error(`Evidence section is missing required field \"${fieldName}\".`);
+    throw new Error(`Evidence section is missing required field "${fieldName}".`);
   }
 
   const afterField = section.slice(start + fieldPrefix.length);
@@ -153,10 +172,40 @@ function assertField(section, fieldName) {
   const value = section.slice(start + fieldPrefix.length, end).trim();
 
   if (!value) {
-    throw new Error(`Evidence section is missing required field \"${fieldName}\".`);
+    throw new Error(`Evidence section is missing required field "${fieldName}".`);
   }
 
   return value;
+}
+
+function parseFrontmatter(markdown) {
+  const match = markdown.match(/^---\n([\s\S]*?)\n---/);
+  if (!match) {
+    return new Map();
+  }
+
+  return new Map(
+    match[1]
+      .split('\n')
+      .map((line) => line.match(/^([A-Za-z0-9_-]+):\s*(.+)$/))
+      .filter(Boolean)
+      .map(([, key, value]) => [key, value.trim()]),
+  );
+}
+
+function requireSections(markdown, sections, artifactName) {
+  for (const sectionHeading of sections) {
+    if (!markdown.includes(sectionHeading)) {
+      throw new Error(`${artifactName} is missing required section: ${sectionHeading}`);
+    }
+  }
+}
+
+function parseChecklistStates(markdown) {
+  return [...markdown.matchAll(/^- \[(x| )\] \*\*(.*?)\*\*/gm)].map(([, state, label]) => ({
+    checked: state === 'x',
+    label,
+  }));
 }
 
 export function validateS05Evidence(evidenceMarkdown) {
@@ -229,7 +278,106 @@ export function validateS05Evidence(evidenceMarkdown) {
   return {
     liveCheckCount: liveCheckStates.length,
     blockedCheckCount: liveCheckStates.filter(({ state }) => state === 'not-run-blocked').length,
+    failedCheckCount: liveCheckStates.filter(({ state }) => state === 'observed-fail').length,
+    passedCheckCount: liveCheckStates.filter(({ state }) => state === 'observed-pass').length,
   };
+}
+
+export function validateS05Assessment(assessmentMarkdown, evidenceResult) {
+  if (/\b(?:TBD|TODO)\b/i.test(assessmentMarkdown)) {
+    throw new Error('S05 assessment contains placeholder text (TBD/TODO).');
+  }
+
+  requireSections(assessmentMarkdown, requiredAssessmentSections, 'S05 assessment');
+
+  const requiredPhrases = [
+    'R001',
+    'R011',
+    'S05-EVIDENCE.md',
+    'S05 closes the milestone honestly in terms of canonical bookkeeping',
+  ];
+
+  for (const phrase of requiredPhrases) {
+    if (!assessmentMarkdown.includes(phrase)) {
+      throw new Error(`S05 assessment is missing required reference: ${phrase}`);
+    }
+  }
+
+  if (evidenceResult.blockedCheckCount > 0 && !assessmentMarkdown.includes('must stay at `needs-attention`')) {
+    throw new Error('S05 assessment must state that validation remains needs-attention while live checks are blocked.');
+  }
+}
+
+export function inferExpectedValidationVerdict(evidenceResult) {
+  if (evidenceResult.blockedCheckCount > 0) {
+    return 'needs-attention';
+  }
+
+  if (evidenceResult.failedCheckCount > 0) {
+    return 'needs-attention';
+  }
+
+  return 'pass';
+}
+
+export function validateM001Validation(validationMarkdown, evidenceResult) {
+  if (/\b(?:TBD|TODO)\b/i.test(validationMarkdown)) {
+    throw new Error('M001 validation contains placeholder text (TBD/TODO).');
+  }
+
+  requireSections(validationMarkdown, requiredValidationSections, 'M001 validation');
+
+  const frontmatter = parseFrontmatter(validationMarkdown);
+  const verdict = frontmatter.get('verdict');
+
+  if (!verdict) {
+    throw new Error('M001 validation is missing a frontmatter verdict.');
+  }
+
+  const expectedVerdict = inferExpectedValidationVerdict(evidenceResult);
+  if (verdict !== expectedVerdict) {
+    throw new Error(
+      `M001 validation verdict/evidence mismatch: expected ${expectedVerdict} from live-check state, received ${verdict}.`,
+    );
+  }
+
+  const requirementCoverageSection = getMarkdownSection(validationMarkdown, '## Requirement Coverage');
+  if (!requirementCoverageSection) {
+    throw new Error('M001 validation is missing the requirement coverage section.');
+  }
+
+  for (const requirementId of canonicalRequirements) {
+    if (!requirementCoverageSection.includes(requirementId)) {
+      throw new Error(`M001 validation must reference ${requirementId} in requirement coverage.`);
+    }
+  }
+
+  const crossSliceIntegrationSection = getMarkdownSection(validationMarkdown, '## Cross-Slice Integration') ?? '';
+  const verdictRationaleSection = getMarkdownSection(validationMarkdown, '## Verdict Rationale') ?? '';
+  const checklistStates = parseChecklistStates(validationMarkdown);
+  const fullLiveProofCriterion = checklistStates.find(({ label }) => /Full real Windows-host\/package proof has been observed\./.test(label));
+
+  if (!fullLiveProofCriterion) {
+    throw new Error('M001 validation is missing the explicit full live-host/package proof checklist item.');
+  }
+
+  if (evidenceResult.blockedCheckCount > 0) {
+    if (fullLiveProofCriterion.checked) {
+      throw new Error('M001 validation cannot check off full live-host/package proof while checks remain blocked.');
+    }
+
+    if (!/residual gap/i.test(validationMarkdown) || !/not-run-blocked/.test(crossSliceIntegrationSection + verdictRationaleSection)) {
+      throw new Error('M001 validation must name the residual gap and blocked state when live proof is unavailable.');
+    }
+  }
+
+  if (evidenceResult.blockedCheckCount === 0 && !fullLiveProofCriterion.checked) {
+    throw new Error('M001 validation must check off full live-host/package proof when no live checks remain blocked.');
+  }
+
+  if (evidenceResult.failedCheckCount > 0 && verdict === 'pass') {
+    throw new Error('M001 validation cannot use pass when any live Windows/package check observed a failure.');
+  }
 }
 
 export function defaultRunS04Proof(root) {
@@ -257,6 +405,12 @@ export function verifyS05Baseline({
   const evidenceMarkdown = readRequiredFile(cwd, '.gsd/milestones/M001/slices/S05/S05-EVIDENCE.md');
   const evidenceResult = validateS05Evidence(evidenceMarkdown);
 
+  const assessmentMarkdown = readRequiredFile(cwd, '.gsd/milestones/M001/slices/S05/S05-ASSESSMENT.md');
+  validateS05Assessment(assessmentMarkdown, evidenceResult);
+
+  const validationMarkdown = readRequiredFile(cwd, '.gsd/milestones/M001/M001-VALIDATION.md');
+  validateM001Validation(validationMarkdown, evidenceResult);
+
   const proofExitCode = runS04Proof(cwd);
   if (proofExitCode !== 0) {
     throw new Error(`S05 verification failed because scripts/verify-s04.mjs exited with code ${proofExitCode}.`);
@@ -267,13 +421,15 @@ export function verifyS05Baseline({
     checkedArtifacts: requiredArtifacts.length,
     liveCheckCount: evidenceResult.liveCheckCount,
     blockedCheckCount: evidenceResult.blockedCheckCount,
+    failedCheckCount: evidenceResult.failedCheckCount,
+    expectedVerdict: inferExpectedValidationVerdict(evidenceResult),
   };
 }
 
 function main() {
   const result = verifyS05Baseline();
   console.log(
-    `S05 verification baseline passed: ${result.canonicalRequirementCount} canonical M001 requirements are mapped to proof sources, ${result.liveCheckCount} live Windows/package checks are structurally recorded (${result.blockedCheckCount} blocked), and the S04 proof command still passes.`,
+    `S05 verification baseline passed: ${result.canonicalRequirementCount} canonical M001 requirements are mapped to proof sources, ${result.liveCheckCount} live Windows/package checks are structurally recorded (${result.blockedCheckCount} blocked, ${result.failedCheckCount} observed-fail), the assessment/validation artifacts align on an honest ${result.expectedVerdict} verdict, and the S04 proof command still passes.`,
   );
 }
 
