@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { InMemoryRuntimeDiagnosticsPersistence } from '../../src/host/diagnostics.js';
 import { createMainRuntime } from '../../src/main.js';
 
 describe('S03 verification', () => {
   it('publishes built-in plugin diagnostics in the host runtime snapshot', async () => {
-    const runtime = createMainRuntime();
+    const runtime = createMainRuntime({
+      diagnosticsPersistence: new InMemoryRuntimeDiagnosticsPersistence(),
+    });
     await runtime.start();
 
     const snapshot = runtime.getState();

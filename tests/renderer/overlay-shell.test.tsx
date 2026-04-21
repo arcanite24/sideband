@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createBuiltInFallbackPluginSnapshots } from '../../src/plugins/session-pack.js';
 import type { RuntimeSnapshot, RuntimeStatusApi } from '../../src/shared/runtime-contract.js';
 import { createDefaultRuntimeSnapshot } from '../../src/shared/runtime-contract.js';
 import { App } from '../../src/renderer/App.js';
@@ -61,20 +62,9 @@ function buildState(overrides: Partial<RuntimeSnapshot>): RuntimeSnapshot {
 
 function createSessionPackSnapshot(overrides: Partial<RuntimeSnapshot['plugins'][number]> = {}): RuntimeSnapshot['plugins'][number] {
   return {
-    pluginId: 'session-pack',
-    displayName: 'Session Pack',
-    version: '1.0.0',
-    source: 'built-in',
-    capabilities: ['session-read', 'session-action'],
+    ...createBuiltInFallbackPluginSnapshots()[0],
     lifecycle: 'ready',
     health: 'healthy',
-    actions: [
-      {
-        id: 'speedhack.toggle',
-        title: 'Speedhack',
-        description: 'Attempt to apply a session-aware speedhack action or return an honest unsupported result.',
-      },
-    ],
     lastError: null,
     lastAction: null,
     ...overrides,
@@ -106,7 +96,7 @@ describe('OverlayShell', () => {
 
     render(<App runtimeApi={api} />);
 
-    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    const dialog = screen.getByRole('dialog', { name: /sideband overlay shell/i });
     expect(dialog).toHaveAttribute('tabindex', '0');
     expect(dialog).toHaveAttribute('data-overlay-visible', 'false');
     expect(dialog).toHaveAttribute('data-overlay-degraded', 'true');
@@ -146,7 +136,7 @@ describe('OverlayShell', () => {
 
     render(<App runtimeApi={api} />);
 
-    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    const dialog = screen.getByRole('dialog', { name: /sideband overlay shell/i });
     expect(dialog).toHaveAttribute('data-layout-mode', 'compact');
     expect(dialog).toHaveAttribute('data-layout-shell-columns', 'single');
     expect(dialog).toHaveAttribute('data-layout-destination-columns', '1');
@@ -184,7 +174,7 @@ describe('OverlayShell', () => {
 
     render(<App runtimeApi={api} />);
 
-    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    const dialog = screen.getByRole('dialog', { name: /sideband overlay shell/i });
     expect(dialog).toHaveAttribute('data-overlay-visible', 'true');
     expect(dialog).toHaveAttribute('data-overlay-degraded', 'false');
     expect(document.activeElement).toBe(dialog);
@@ -240,7 +230,7 @@ describe('OverlayShell', () => {
 
     render(<App runtimeApi={api} />);
 
-    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    const dialog = screen.getByRole('dialog', { name: /sideband overlay shell/i });
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
@@ -280,7 +270,7 @@ describe('OverlayShell', () => {
 
     render(<App runtimeApi={api} />);
 
-    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    const dialog = screen.getByRole('dialog', { name: /sideband overlay shell/i });
     expect(dialog).toHaveAttribute('data-overlay-visible', 'true');
     expect(dialog).toHaveAttribute('data-overlay-degraded', 'false');
     expect(screen.getByText(/moonlight session ready: living room pc/i)).toBeInTheDocument();
@@ -357,7 +347,7 @@ describe('OverlayShell', () => {
 
     render(<App runtimeApi={api} runPluginAction={runPluginAction} />);
 
-    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    const dialog = screen.getByRole('dialog', { name: /sideband overlay shell/i });
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
     fireEvent.keyDown(dialog, { key: 'Enter' });
@@ -367,6 +357,6 @@ describe('OverlayShell', () => {
 
     expect(await screen.findByText('Speedhack is not supported by this host runtime yet.')).toBeInTheDocument();
     expect(runPluginAction).toHaveBeenCalledWith('session-pack', 'speedhack.toggle');
-    expect(screen.getByRole('dialog', { name: /handheld helper overlay shell/i })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /sideband overlay shell/i })).toBeInTheDocument();
   });
 });

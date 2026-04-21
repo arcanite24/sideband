@@ -51,6 +51,7 @@ describe('PluginRuntime', () => {
         description: 'Intentionally fails to bootstrap.',
         capabilities: ['session-read'],
         actions: [],
+        surfaces: [],
         async bootstrap() {
           throw new Error('bootstrap exploded');
         },
@@ -172,6 +173,7 @@ describe('PluginRuntime', () => {
         description: 'Throws when actions run.',
         capabilities: ['session-action'],
         actions: [{ id: 'explode', title: 'Explode', description: 'Throws.' }],
+        surfaces: [],
         async bootstrap() {
           return {
             async runAction() {

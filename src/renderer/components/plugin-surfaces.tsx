@@ -1,15 +1,15 @@
 import React from 'react';
 
-import type { PluginActionResult } from '../../plugins/manifest.js';
+import type {
+  PluginActionResult,
+  PluginManifestSurfaceDefinition,
+} from '../../plugins/manifest.js';
+import { createBuiltInFallbackPluginSnapshots } from '../../plugins/session-pack.js';
 import type { RuntimePluginSnapshot, RuntimeSnapshot } from '../../shared/runtime-contract.js';
 import type { HandheldLayoutState } from '../layout/handheld-layout.js';
 
-export interface PluginSurfaceDefinition {
-  id: string;
+export interface PluginSurfaceDefinition extends PluginManifestSurfaceDefinition {
   pluginId: string;
-  label: string;
-  description: string;
-  actionHint: string;
 }
 
 export interface PluginSurfaceState extends PluginSurfaceDefinition {
@@ -18,51 +18,15 @@ export interface PluginSurfaceState extends PluginSurfaceDefinition {
   plugin: RuntimePluginSnapshot | null;
 }
 
-const pluginSurfaceDefinitions: PluginSurfaceDefinition[] = [
-  {
-    id: 'quick-actions',
-    pluginId: 'session-pack',
-    label: 'Quick Actions',
-    description: 'Controller-ready plugin actions and next-step guidance from the session pack.',
-    actionHint: 'Review plugin action readiness before attempting session-aware commands.',
-  },
-  {
-    id: 'session-status',
-    pluginId: 'session-pack',
-    label: 'Session Status',
-    description: 'Host-published Moonlight session state, availability, and shell visibility rules.',
-    actionHint: 'Inspect active, inactive, or unknown session context without hiding the shell.',
-  },
-  {
-    id: 'speedhack',
-    pluginId: 'session-pack',
-    label: 'Speedhack',
-    description: 'First-party speedhack surface that reports a real result or an honest unsupported state.',
-    actionHint: 'Check the latest speedhack action result before retrying or debugging host support.',
-  },
-  {
-    id: 'profiles-shortcuts',
-    pluginId: 'session-pack',
-    label: 'Profiles / Shortcuts',
-    description: 'Pinned controller shortcuts and profile guidance exposed through the shared plugin boundary.',
-    actionHint: 'Keep common session tasks reachable from a predictable controller surface.',
-  },
-  {
-    id: 'diagnostics-debug',
-    pluginId: 'session-pack',
-    label: 'Diagnostics / Debug',
-    description: 'Per-plugin lifecycle, health, and failure details for localizing renderer/runtime issues.',
-    actionHint: 'Inspect plugin health, last error, and last action without leaking host-only internals.',
-  },
-];
-
 export function getPluginSurfaceDefinitions() {
-  return pluginSurfaceDefinitions;
+  return createPluginSurfaceDefinitions(getPluginCatalog(createDefaultPluginCatalog()));
 }
 
 export function createPluginSurfaces(snapshot: RuntimeSnapshot): PluginSurfaceState[] {
-  return pluginSurfaceDefinitions.map((definition) => {
-    const plugin = snapshot.plugins.find((entry) => entry.pluginId === definition.pluginId) ?? null;
+  const catalog = getPluginCatalog(snapshot.plugins.length > 0 ? snapshot.plugins : createDefaultPluginCatalog());
+
+  return createPluginSurfaceDefinitions(catalog).map((definition) => {
+    const plugin = catalog.find((entry) => entry.pluginId === definition.pluginId) ?? null;
     return {
       ...definition,
       plugin,
@@ -70,6 +34,28 @@ export function createPluginSurfaces(snapshot: RuntimeSnapshot): PluginSurfaceSt
       badge: getPluginSurfaceBadge(definition.id, snapshot, plugin),
     };
   });
+}
+
+function createDefaultPluginCatalog() {
+  return createBuiltInFallbackPluginSnapshots();
+}
+
+function getPluginCatalog(plugins: readonly RuntimePluginSnapshot[]) {
+  const catalog = new Map<string, RuntimePluginSnapshot>();
+  for (const plugin of plugins) {
+    catalog.set(plugin.pluginId, plugin);
+  }
+
+  return Array.from(catalog.values());
+}
+
+function createPluginSurfaceDefinitions(plugins: readonly RuntimePluginSnapshot[]): PluginSurfaceDefinition[] {
+  return plugins.flatMap((plugin) =>
+    plugin.surfaces.map((surface) => ({
+      ...surface,
+      pluginId: plugin.pluginId,
+    })),
+  );
 }
 
 function getPluginSurfaceAvailability(
@@ -106,7 +92,11 @@ function getPluginSurfaceBadge(
       return 'Unsupported';
     }
 
-    return plugin.lastAction?.status === 'unsupported' ? 'Unsupported' : plugin.health === 'healthy' ? 'Ready' : 'Attention';
+    return plugin.lastAction?.status === 'unsupported'
+      ? 'Unsupported'
+      : plugin.health === 'healthy'
+        ? 'Ready'
+        : 'Attention';
   }
 
   if (id === 'session-status') {
@@ -129,11 +119,21 @@ export interface PluginSurfaceContentProps {
   runPluginAction?: (pluginId: string, actionId: string) => Promise<PluginActionResult>;
 }
 
-export function PluginSurfaceContent({ surface, state, visible, degraded, layout, runPluginAction }: PluginSurfaceContentProps) {
+export function PluginSurfaceContent({
+  surface,
+  state,
+  visible,
+  degraded,
+  layout,
+  runPluginAction,
+}: PluginSurfaceContentProps) {
   const cardColumns = layout.mode === 'compact' ? 1 : 3;
   const plugin = surface.plugin;
   const lastActionMessage = plugin?.lastAction?.message ?? 'No plugin actions have been run yet.';
   const lastError = plugin?.lastError ?? 'None recorded';
+  const primaryAction = surface.primaryActionId
+    ? plugin?.actions.find((action) => action.id === surface.primaryActionId) ?? null
+    : null;
 
   switch (surface.id) {
     case 'session-status':
@@ -152,7 +152,7 @@ export function PluginSurfaceContent({ surface, state, visible, degraded, layout
         <div style={{ display: 'grid', gap: '16px' }}>
           <PluginSurfaceQuickActions surface={surface} runPluginAction={runPluginAction} />
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
-            <MetricCard label="Action" value={plugin?.actions.find((action) => action.id === 'speedhack.toggle')?.title ?? 'Speedhack'} />
+            <MetricCard label="Action" value={primaryAction?.title ?? 'Speedhack'} />
             <MetricCard label="Result" value={plugin?.lastAction?.status ?? (state.session.phase === 'active' ? 'ready to evaluate' : 'unsupported')} />
             <MetricCard label="Last action message" value={lastActionMessage} />
             <MetricCard label="Session gate" value={state.session.phase === 'active' ? 'Active session present' : 'No active session available'} />
@@ -200,7 +200,9 @@ export interface PluginSurfaceQuickActionsProps {
 export function PluginSurfaceQuickActions({ surface, runPluginAction }: PluginSurfaceQuickActionsProps) {
   const [pending, setPending] = React.useState(false);
   const [localResult, setLocalResult] = React.useState<PluginActionResult | null>(null);
-  const action = surface.plugin?.actions.find((entry) => entry.id === 'speedhack.toggle') ?? null;
+  const action = surface.primaryActionId
+    ? surface.plugin?.actions.find((entry) => entry.id === surface.primaryActionId) ?? null
+    : null;
   const actionState = localResult ?? surface.plugin?.lastAction ?? null;
   const disabled = !surface.available || !action || !runPluginAction || pending;
 
@@ -265,7 +267,17 @@ export function PluginSurfaceQuickActions({ surface, runPluginAction }: PluginSu
           {surface.available ? 'Action path ready to evaluate.' : 'Action is gated until the host publishes an active session.'}
         </span>
       </div>
-      <div style={{ color: actionState?.status === 'error' ? '#ffb5b5' : actionState?.status === 'unsupported' ? '#ffd79b' : '#bcf0cf', lineHeight: 1.5 }}>
+      <div
+        style={{
+          color:
+            actionState?.status === 'error'
+              ? '#ffb5b5'
+              : actionState?.status === 'unsupported'
+                ? '#ffd79b'
+                : '#bcf0cf',
+          lineHeight: 1.5,
+        }}
+      >
         {actionState?.message ?? 'No action result recorded yet.'}
       </div>
     </section>
@@ -383,7 +395,7 @@ function getProfilesShortcutCards(state: RuntimeSnapshot) {
   return [
     {
       label: 'Summon shortcut',
-      value: 'L3 + R3 opens the handheld helper shell.',
+      value: 'L3 + R3 opens the Sideband shell.',
     },
     {
       label: 'Home shortcut',

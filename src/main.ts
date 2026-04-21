@@ -1,8 +1,12 @@
+import {
+  createMainRuntimeEnvironment,
+  type MainRuntimeEnvironmentOptions,
+} from './host/production-runtime.js';
+import type { ResidentRuntime } from './host/runtime.js';
 import type { RuntimeStatusApi } from './shared/runtime-contract.js';
-import { createRuntimeAssemblyHarness } from './host/assembly-harness.js';
 
-export function createMainRuntime() {
-  return createRuntimeAssemblyHarness().runtime;
+export function createMainRuntime(options?: MainRuntimeEnvironmentOptions) {
+  return createMainRuntimeEnvironment(options).runtime;
 }
 
 export function createRuntimeStatusApi(runtime: ResidentRuntime): RuntimeStatusApi {

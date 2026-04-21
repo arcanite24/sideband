@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { createBuiltInFallbackPluginSnapshots } from '../../src/plugins/session-pack.js';
 import {
   PluginDiagnosticsSidebar,
   PluginSurfaceContent,
@@ -12,22 +13,9 @@ import { createDefaultRuntimeSnapshot } from '../../src/shared/runtime-contract.
 
 function createSessionPackSnapshot(overrides: Partial<ReturnType<typeof createDefaultRuntimeSnapshot>['plugins'][number]> = {}) {
   return {
-    pluginId: 'session-pack',
-    displayName: 'Session Pack',
-    version: '1.0.0',
-    source: 'built-in' as const,
-    capabilities: ['session-read', 'session-action'] as const,
+    ...createBuiltInFallbackPluginSnapshots()[0],
     lifecycle: 'ready' as const,
     health: 'healthy' as const,
-    actions: [
-      {
-        id: 'speedhack.toggle',
-        title: 'Speedhack',
-        description: 'Attempt to apply a session-aware speedhack action or return an honest unsupported result.',
-      },
-    ],
-    lastError: null,
-    lastAction: null,
     ...overrides,
   };
 }

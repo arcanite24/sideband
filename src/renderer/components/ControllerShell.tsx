@@ -76,7 +76,7 @@ export function ControllerShell({ state, visible, degraded, navigation, layout, 
                 color: '#8ea4c8',
               }}
             >
-              Handheld Helper
+              Sideband
             </p>
             <h1
               style={{

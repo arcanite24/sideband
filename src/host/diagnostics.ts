@@ -356,7 +356,8 @@ export class DiagnosticsStore {
   }
 
   private queuePersist() {
-    if (!this.persistence) {
+    const persistence = this.persistence;
+    if (!persistence) {
       return;
     }
 
@@ -369,7 +370,7 @@ export class DiagnosticsStore {
           persistedAt,
         },
       };
-      await this.persistence.save(toPersistedSnapshot(this.state));
+      await persistence.save(toPersistedSnapshot(this.state));
     });
   }
 }

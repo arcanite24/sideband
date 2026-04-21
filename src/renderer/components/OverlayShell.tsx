@@ -122,7 +122,7 @@ export function OverlayShell({ state, visible, fallbackState, runPluginAction }:
       tabIndex={0}
       role="dialog"
       aria-modal="true"
-      aria-label="Handheld Helper overlay shell"
+      aria-label="Sideband overlay shell"
       data-overlay-visible={visible ? 'true' : 'false'}
       data-overlay-degraded={degraded ? 'true' : 'false'}
       data-controller-selected={navigation.selected}

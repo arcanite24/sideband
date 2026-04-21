@@ -44,6 +44,7 @@ export class PluginRuntime {
           lifecycle: 'registered',
           health: 'degraded',
           actions: descriptor.manifest.actions.map((action) => ({ ...action })),
+          surfaces: descriptor.manifest.surfaces.map((surface) => ({ ...surface })),
           lastError: null,
           lastAction: null,
         },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { InMemoryRuntimeDiagnosticsPersistence } from '../../src/host/diagnostics.js';
 import { createMainRuntime, createRuntimeStatusApi } from '../../src/main.js';
 import type { RuntimeSnapshot } from '../../src/shared/runtime-contract.js';
 import { ResidentRuntime } from '../../src/host/runtime.js';
@@ -96,20 +97,23 @@ describe('session-aware runtime state', () => {
   });
 
   it('seeds the main runtime with an honest synthetic unknown session state', () => {
-    const runtime = createMainRuntime();
+    const runtime = createMainRuntime({
+      diagnosticsPersistence: new InMemoryRuntimeDiagnosticsPersistence(),
+    });
 
     expect(runtime.getState().session).toEqual({
       phase: 'unknown',
       availability: 'unavailable',
-      source: 'synthetic-fixture',
-      message:
-        'Moonlight session detection has not been wired on this host yet, so shell availability stays independent of session context.',
+      source: 'host-session-probe',
+      message: 'Moonlight session detection is not available in this environment yet.',
       activeSession: null,
     });
   });
 
   it('publishes built-in plugin diagnostics through the shared runtime snapshot', async () => {
-    const runtime = createMainRuntime();
+    const runtime = createMainRuntime({
+      diagnosticsPersistence: new InMemoryRuntimeDiagnosticsPersistence(),
+    });
     await runtime.start();
 
     const snapshot: RuntimeSnapshot = runtime.getState();

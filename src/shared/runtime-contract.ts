@@ -13,7 +13,7 @@ export interface RuntimeActionApi {
   runPluginAction(pluginId: string, actionId: string): Promise<PluginActionResult>;
 }
 
-export const runtimeStatusChannel = 'handheld-helper:runtime-status';
+export const runtimeStatusChannel = 'sideband:runtime-status';
 
 export function createDefaultRuntimeSnapshot(): RuntimeSnapshot {
   return {
@@ -38,5 +38,13 @@ export function createDefaultRuntimeSnapshot(): RuntimeSnapshot {
       activeSession: null,
     },
     plugins: [],
+    recovery: {
+      persistedAt: null,
+      lastRecoveredAt: null,
+      lastShutdownAt: null,
+      restartCount: 0,
+      hydratedFromPersistence: false,
+      lastRecoveredFailure: null,
+    },
   };
 }

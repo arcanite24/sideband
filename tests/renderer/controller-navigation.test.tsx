@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { createBuiltInFallbackPluginSnapshots } from '../../src/plugins/session-pack.js';
 import { createDefaultRuntimeSnapshot } from '../../src/shared/runtime-contract.js';
 import {
   createControllerNavigationState,
@@ -67,14 +68,9 @@ describe('controller navigation', () => {
       },
       plugins: [
         {
-          pluginId: 'session-pack',
-          displayName: 'Session Pack',
-          version: '1.0.0',
-          source: 'built-in' as const,
-          capabilities: ['session-read', 'session-action'] as const,
+          ...createBuiltInFallbackPluginSnapshots()[0],
           lifecycle: 'ready' as const,
           health: 'healthy' as const,
-          actions: [{ id: 'speedhack.toggle', title: 'Speedhack', description: 'Toggle speedhack.' }],
           lastError: null,
           lastAction: null,
         },
@@ -86,9 +82,9 @@ describe('controller navigation', () => {
     const activeSession = synced.destinations.find((destination) => destination.id === 'session-status');
 
     expect(sessionStatus?.available).toBe(false);
-    expect(sessionStatus?.badge).toBe('Missing');
+    expect(sessionStatus?.badge).toBe('unknown');
     expect(unknownSession?.available).toBe(false);
-    expect(unknownSession?.badge).toBe('Missing');
+    expect(unknownSession?.badge).toBe('Unsupported');
     expect(activeSession?.available).toBe(true);
     expect(activeSession?.badge).toBe('active');
     expect(activeSpeedhack?.available).toBe(true);

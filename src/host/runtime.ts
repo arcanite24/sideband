@@ -16,6 +16,7 @@ export interface ResidentRuntimeDependencies {
   input: InputAdapter;
   port: SummonPort;
   startup?: () => Promise<void>;
+  shutdown?: () => Promise<void>;
   getCapabilityStatus?: (capability: 'speedhack') => PluginCapabilityStatus;
   executeSpeedhack?: (input: PluginSpeedhackRequest) => Promise<PluginActionResult>;
 }
@@ -68,6 +69,7 @@ export class ResidentRuntime {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      await this.dependencies.shutdown?.();
       this.diagnostics.recordStartupFailure('start', message);
       this.diagnostics.recordLifecycle('startup-failed', 'Resident host failed to start', message);
       await this.diagnostics.flushPersistence();
@@ -77,6 +79,7 @@ export class ResidentRuntime {
 
   async stop() {
     this.summonService.stop();
+    await this.dependencies.shutdown?.();
     this.diagnostics.recordLifecycle('idle', 'Resident host stopped');
     this.diagnostics.recordOverlayFocus(false);
     this.diagnostics.recordShutdown();

@@ -45,6 +45,7 @@ class HarnessSummonPort implements SummonPort {
 
 export interface RuntimeAssemblyHarnessOptions {
   startup?: ResidentRuntimeDependencies['startup'];
+  diagnosticsPersistence?: ResidentRuntimeDependencies['diagnosticsPersistence'];
   getCapabilityStatus?: ResidentRuntimeDependencies['getCapabilityStatus'];
   executeSpeedhack?: ResidentRuntimeDependencies['executeSpeedhack'];
   openOverlay?: () => Promise<void>;
@@ -81,6 +82,7 @@ export function createRuntimeAssemblyHarness(options: RuntimeAssemblyHarnessOpti
   });
 
   const runtime = new ResidentRuntime({
+    diagnosticsPersistence: options.diagnosticsPersistence,
     input,
     port: summonPort,
     startup: options.startup,

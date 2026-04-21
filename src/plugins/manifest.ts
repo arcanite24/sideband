@@ -2,6 +2,12 @@ export type PluginCapability = 'session-read' | 'session-action';
 export type PluginHealth = 'healthy' | 'degraded' | 'failed';
 export type PluginLifecyclePhase = 'registered' | 'bootstrapping' | 'ready' | 'bootstrap-failed';
 export type PluginActionStatus = 'ok' | 'unsupported' | 'error';
+export type PluginSurfaceId =
+  | 'quick-actions'
+  | 'session-status'
+  | 'speedhack'
+  | 'profiles-shortcuts'
+  | 'diagnostics-debug';
 
 export interface PluginManifestActionDefinition {
   id: string;
@@ -9,13 +15,22 @@ export interface PluginManifestActionDefinition {
   description: string;
 }
 
+export interface PluginManifestSurfaceDefinition {
+  id: PluginSurfaceId;
+  label: string;
+  description: string;
+  actionHint: string;
+  primaryActionId?: string | null;
+}
+
 export interface PluginManifest {
   id: string;
   version: string;
   displayName: string;
   description: string;
-  capabilities: PluginCapability[];
-  actions: PluginManifestActionDefinition[];
+  capabilities: readonly PluginCapability[];
+  actions: readonly PluginManifestActionDefinition[];
+  surfaces: readonly PluginManifestSurfaceDefinition[];
   bootstrap(context: PluginBootstrapContext): Promise<PluginInstance>;
 }
 
@@ -73,10 +88,11 @@ export interface PluginRuntimeSnapshotEntry {
   displayName: string;
   version: string;
   source: 'built-in';
-  capabilities: PluginCapability[];
+  capabilities: readonly PluginCapability[];
   lifecycle: PluginLifecyclePhase;
   health: PluginHealth;
-  actions: PluginManifestActionDefinition[];
+  actions: readonly PluginManifestActionDefinition[];
+  surfaces: readonly PluginManifestSurfaceDefinition[];
   lastError: string | null;
   lastAction: PluginActionSnapshot | null;
 }

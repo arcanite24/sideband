@@ -5,7 +5,47 @@ import type {
   PluginBootstrapContext,
   PluginDescriptor,
   PluginManifest,
+  PluginManifestSurfaceDefinition,
+  PluginRuntimeSnapshotEntry,
 } from './manifest.js';
+
+const sessionPackSurfaces: readonly PluginManifestSurfaceDefinition[] = [
+  {
+    id: 'quick-actions',
+    label: 'Quick Actions',
+    description: 'Controller-ready plugin actions and next-step guidance from the session pack.',
+    actionHint: 'Review plugin action readiness before attempting session-aware commands.',
+    primaryActionId: null,
+  },
+  {
+    id: 'session-status',
+    label: 'Session Status',
+    description: 'Host-published Moonlight session state, availability, and shell visibility rules.',
+    actionHint: 'Inspect active, inactive, or unknown session context without hiding the shell.',
+    primaryActionId: null,
+  },
+  {
+    id: 'speedhack',
+    label: 'Speedhack',
+    description: 'First-party speedhack surface that reports a real result or an honest unsupported state.',
+    actionHint: 'Check the latest speedhack action result before retrying or debugging host support.',
+    primaryActionId: 'speedhack.toggle',
+  },
+  {
+    id: 'profiles-shortcuts',
+    label: 'Profiles / Shortcuts',
+    description: 'Pinned controller shortcuts and profile guidance exposed through the shared plugin boundary.',
+    actionHint: 'Keep common session tasks reachable from a predictable controller surface.',
+    primaryActionId: null,
+  },
+  {
+    id: 'diagnostics-debug',
+    label: 'Diagnostics / Debug',
+    description: 'Per-plugin lifecycle, health, and failure details for localizing renderer/runtime issues.',
+    actionHint: 'Inspect plugin health, last error, and last action without leaking host-only internals.',
+    primaryActionId: null,
+  },
+];
 
 class SessionPluginInstance {
   constructor(private readonly bootstrapContext: PluginBootstrapContext) {}
@@ -50,6 +90,7 @@ const sessionPluginManifest: PluginManifest = {
   displayName: 'Session Pack',
   description: 'First-party session-aware plugin surfaces for Moonlight status and speedhack entry points.',
   capabilities: ['session-read', 'session-action'],
+  surfaces: sessionPackSurfaces,
   actions: [
     {
       id: 'speedhack.toggle',
@@ -69,4 +110,20 @@ export function createBuiltInPluginDescriptors(): PluginDescriptor[] {
       source: 'built-in',
     },
   ];
+}
+
+export function createBuiltInFallbackPluginSnapshots(): PluginRuntimeSnapshotEntry[] {
+  return createBuiltInPluginDescriptors().map((descriptor) => ({
+    pluginId: descriptor.manifest.id,
+    displayName: descriptor.manifest.displayName,
+    version: descriptor.manifest.version,
+    source: descriptor.source,
+    capabilities: [...descriptor.manifest.capabilities],
+    lifecycle: 'registered',
+    health: 'degraded',
+    actions: descriptor.manifest.actions.map((action) => ({ ...action })),
+    surfaces: descriptor.manifest.surfaces.map((surface) => ({ ...surface })),
+    lastError: null,
+    lastAction: null,
+  }));
 }
