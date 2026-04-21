@@ -8,7 +8,7 @@ export interface OverlayShellProps {
   fallbackState?: RuntimeSnapshot;
 }
 
-const statusToneByPhase: Record<RuntimeSnapshot['lifecycle']['phase'], string> = {
+const statusToneByPhase: Record<RuntimeSnapshot['lifecycle']['phase'], StatusTone> = {
   idle: 'standby',
   starting: 'warming',
   running: 'ready',
@@ -326,6 +326,14 @@ function DiagnosticRow({ label, value, tone = 'warming' }: DiagnosticRowProps) {
     <div>
       <div style={{ color: '#8ea4c8', fontSize: '0.76rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{label}</div>
       <div style={{ marginTop: '6px', color: colors, lineHeight: 1.5, textWrap: 'pretty' }}>{value}</div>
+    </div>
+  );
+}
+value}</div>
+    </div>
+  );
+}
+e}</div>
     </div>
   );
 }

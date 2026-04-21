@@ -1,5 +1,6 @@
 import { ResidentRuntime } from './host/runtime.js';
 import type { InputAdapter, SummonPort } from './host/summon-service.js';
+import type { SessionContext } from './host/types.js';
 import type { RuntimeStatusApi } from './shared/runtime-contract.js';
 
 class NullInputAdapter implements InputAdapter {
@@ -18,11 +19,25 @@ class LoggingSummonPort implements SummonPort {
   }
 }
 
+function createInitialSessionContext(): SessionContext {
+  return {
+    phase: 'unknown',
+    availability: 'unavailable',
+    source: 'synthetic-fixture',
+    message: 'Moonlight session detection has not been wired on this host yet, so shell availability stays independent of session context.',
+    activeSession: null,
+  };
+}
+
 export function createMainRuntime() {
-  return new ResidentRuntime({
+  const runtime = new ResidentRuntime({
     input: new NullInputAdapter(),
     port: new LoggingSummonPort(),
   });
+
+  runtime.publishSessionState(createInitialSessionContext());
+
+  return runtime;
 }
 
 export function createRuntimeStatusApi(runtime: ResidentRuntime): RuntimeStatusApi {
@@ -36,7 +51,7 @@ export function createRuntimeStatusApi(runtime: ResidentRuntime): RuntimeStatusA
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const runtime = createMainRuntime();
   runtime.start().catch((error) => {
     console.error('Failed to start resident runtime', error);

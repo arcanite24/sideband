@@ -49,6 +49,10 @@ describe('ResidentRuntime', () => {
         message: 'Resident host running',
         lastFailure: null,
       },
+      session: {
+        phase: 'unknown',
+        availability: 'unavailable',
+      },
     });
 
     expect(runtime.diagnostics.getEvents().map((event) => event.type)).toEqual([

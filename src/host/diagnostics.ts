@@ -2,11 +2,22 @@ import type {
   DiagnosticsEvent,
   HostRuntimeState,
   HostLifecyclePhase,
+  SessionContext,
   SummonPhase,
 } from './types.js';
 
 function isoNow() {
   return new Date().toISOString();
+}
+
+function createDefaultSessionContext(): SessionContext {
+  return {
+    phase: 'unknown',
+    availability: 'unavailable',
+    source: 'host-session-probe',
+    message: 'Moonlight session detection is not available in this environment yet.',
+    activeSession: null,
+  };
 }
 
 export class DiagnosticsStore {
@@ -27,6 +38,7 @@ export class DiagnosticsStore {
     overlay: {
       focused: false,
     },
+    session: createDefaultSessionContext(),
   };
 
   recordLifecycle(phase: HostLifecyclePhase, message: string, error?: string) {
@@ -112,6 +124,20 @@ export class DiagnosticsStore {
       type: 'overlay-focus',
       timestamp: isoNow(),
       focused,
+    });
+    this.emit();
+  }
+
+  recordSessionState(session: SessionContext) {
+    this.state = {
+      ...this.state,
+      session: structuredClone(session),
+    };
+
+    this.events.push({
+      type: 'session-state',
+      timestamp: isoNow(),
+      session: structuredClone(session),
     });
     this.emit();
   }

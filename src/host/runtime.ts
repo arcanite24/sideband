@@ -1,6 +1,7 @@
 import { DiagnosticsStore } from './diagnostics.js';
 import type { InputAdapter, SummonPort } from './summon-service.js';
 import { SummonService } from './summon-service.js';
+import type { SessionContext } from './types.js';
 
 export interface ResidentRuntimeDependencies {
   diagnostics?: DiagnosticsStore;
@@ -41,6 +42,10 @@ export class ResidentRuntime {
     this.summonService.stop();
     this.diagnostics.recordLifecycle('idle', 'Resident host stopped');
     this.diagnostics.recordOverlayFocus(false);
+  }
+
+  publishSessionState(session: SessionContext) {
+    this.diagnostics.recordSessionState(session);
   }
 
   getState() {

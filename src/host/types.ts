@@ -1,5 +1,18 @@
 export type HostLifecyclePhase = 'idle' | 'starting' | 'running' | 'startup-failed';
 export type SummonPhase = 'idle' | 'pending' | 'summoned' | 'failed';
+export type SessionPhase = 'unknown' | 'inactive' | 'active';
+export type SessionAvailability = 'unavailable' | 'degraded' | 'available';
+export type SessionSource = 'host-session-probe' | 'synthetic-fixture';
+
+export interface SessionContext {
+  phase: SessionPhase;
+  availability: SessionAvailability;
+  source: SessionSource;
+  message: string;
+  activeSession: {
+    title: string;
+  } | null;
+}
 
 export interface DiagnosticsEventBase {
   timestamp: string;
@@ -30,11 +43,17 @@ export interface StartupFailureEvent extends DiagnosticsEventBase {
   error: string;
 }
 
+export interface SessionStateEvent extends DiagnosticsEventBase {
+  type: 'session-state';
+  session: SessionContext;
+}
+
 export type DiagnosticsEvent =
   | LifecycleEvent
   | SummonAttemptEvent
   | OverlayFocusEvent
-  | StartupFailureEvent;
+  | StartupFailureEvent
+  | SessionStateEvent;
 
 export interface HostRuntimeState {
   lifecycle: {
@@ -50,4 +69,5 @@ export interface HostRuntimeState {
   overlay: {
     focused: boolean;
   };
+  session: SessionContext;
 }

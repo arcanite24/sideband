@@ -24,5 +24,12 @@ export function createDefaultRuntimeSnapshot(): RuntimeSnapshot {
     overlay: {
       focused: false,
     },
+    session: {
+      phase: 'unknown',
+      availability: 'unavailable',
+      source: 'host-session-probe',
+      message: 'Moonlight session detection is not available in this environment yet.',
+      activeSession: null,
+    },
   };
 }
