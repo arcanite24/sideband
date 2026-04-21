@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { getRuntimeStatusApi } from '../preload.js';
-import type { RuntimeSnapshot, RuntimeStatusApi } from '../shared/runtime-contract.js';
+import type { RuntimeActionApi, RuntimeSnapshot, RuntimeStatusApi } from '../shared/runtime-contract.js';
 import { createDefaultRuntimeSnapshot } from '../shared/runtime-contract.js';
 import { OverlayShell } from './components/OverlayShell.js';
 
 export interface AppProps {
   runtimeApi?: RuntimeStatusApi;
+  runPluginAction?: RuntimeActionApi['runPluginAction'];
 }
 
-export function App({ runtimeApi = getRuntimeStatusApi() }: AppProps) {
+export function App({ runtimeApi = getRuntimeStatusApi(), runPluginAction }: AppProps) {
   const [state, setState] = useState<RuntimeSnapshot>(() => runtimeApi.getState());
 
   useEffect(() => runtimeApi.subscribe(setState), [runtimeApi]);
@@ -24,6 +25,7 @@ export function App({ runtimeApi = getRuntimeStatusApi() }: AppProps) {
       state={state}
       visible={overlayVisible}
       fallbackState={createDefaultRuntimeSnapshot()}
+      runPluginAction={runPluginAction}
     />
   );
 }

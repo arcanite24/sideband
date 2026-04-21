@@ -3,8 +3,10 @@ import type {
   PluginActionContext,
   PluginActionRequest,
   PluginActionResult,
+  PluginCapabilityStatus,
   PluginDescriptor,
   PluginRuntimeSnapshotEntry,
+  PluginSpeedhackRequest,
 } from './manifest.js';
 
 function isoNow() {
@@ -14,6 +16,8 @@ function isoNow() {
 export interface PluginRuntimeOptions {
   descriptors: PluginDescriptor[];
   getSessionContext(): SessionContext;
+  getCapabilityStatus?(capability: 'speedhack'): PluginCapabilityStatus;
+  executeSpeedhack?(input: PluginSpeedhackRequest): Promise<PluginActionResult>;
   onSnapshot(snapshot: PluginRuntimeSnapshotEntry[]): void;
 }
 
@@ -158,6 +162,17 @@ export class PluginRuntime {
   private createActionContext(): PluginActionContext {
     return {
       getSessionContext: () => this.toPluginSessionContext(this.options.getSessionContext()),
+      getCapabilityStatus: (capability) => this.options.getCapabilityStatus?.(capability) ?? 'unsupported',
+      executeSpeedhack: async (input) => {
+        if (!this.options.executeSpeedhack) {
+          return {
+            status: 'unsupported',
+            message: 'Speedhack is not supported by this host runtime yet.',
+          };
+        }
+
+        return this.options.executeSpeedhack(input);
+      },
     };
   }
 

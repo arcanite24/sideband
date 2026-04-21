@@ -1,4 +1,5 @@
 import type { HostRuntimeState } from '../host/types.js';
+import type { PluginActionResult } from '../plugins/manifest.js';
 
 export type RuntimeSnapshot = HostRuntimeState;
 export type RuntimePluginSnapshot = RuntimeSnapshot['plugins'][number];
@@ -6,6 +7,10 @@ export type RuntimePluginSnapshot = RuntimeSnapshot['plugins'][number];
 export interface RuntimeStatusApi {
   getState(): RuntimeSnapshot;
   subscribe(listener: (state: RuntimeSnapshot) => void): () => void;
+}
+
+export interface RuntimeActionApi {
+  runPluginAction(pluginId: string, actionId: string): Promise<PluginActionResult>;
 }
 
 export const runtimeStatusChannel = 'handheld-helper:runtime-status';

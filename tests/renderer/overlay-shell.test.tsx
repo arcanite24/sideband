@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RuntimeSnapshot, RuntimeStatusApi } from '../../src/shared/runtime-contract.js';
 import { createDefaultRuntimeSnapshot } from '../../src/shared/runtime-contract.js';
@@ -257,5 +257,44 @@ describe('OverlayShell', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(dialog).toHaveAttribute('data-controller-selected', 'quick-actions');
     expect(dialog).toHaveAttribute('data-controller-active', 'quick-actions');
+  });
+
+  it('runs the speedhack surface action and shows an honest unsupported result without crashing the shell', async () => {
+    const runPluginAction = vi.fn(async () => ({
+      status: 'unsupported' as const,
+      message: 'Speedhack is not supported by this host runtime yet.',
+    }));
+
+    const api = new FakeRuntimeStatusApi(
+      buildState({
+        lifecycle: { phase: 'running', message: 'Resident host running', lastFailure: null },
+        summon: { phase: 'summoned', lastSource: 'controller-default-chord', error: null },
+        overlay: { focused: true },
+        session: {
+          phase: 'active',
+          availability: 'available',
+          source: 'host-session-probe',
+          message: 'Moonlight session detected.',
+          activeSession: {
+            title: 'Living Room PC',
+          },
+        },
+        plugins: [createSessionPackSnapshot()],
+      }),
+    );
+
+    render(<App runtimeApi={api} runPluginAction={runPluginAction} />);
+
+    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'Enter' });
+
+    const button = screen.getByRole('button', { name: /run speedhack/i });
+    fireEvent.click(button);
+
+    expect(await screen.findByText('Speedhack is not supported by this host runtime yet.')).toBeInTheDocument();
+    expect(runPluginAction).toHaveBeenCalledWith('session-pack', 'speedhack.toggle');
+    expect(screen.getByRole('dialog', { name: /handheld helper overlay shell/i })).toBeInTheDocument();
   });
 });

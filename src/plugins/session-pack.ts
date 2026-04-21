@@ -29,10 +29,18 @@ class SessionPluginInstance {
       };
     }
 
-    return {
-      status: 'unsupported',
-      message: `Speedhack is not yet supported for ${effectiveTitle ?? 'the active session'} on this host.`,
-    };
+    if (context.getCapabilityStatus('speedhack') !== 'ready') {
+      return {
+        status: 'unsupported',
+        message: 'Speedhack is not supported by this host runtime yet.',
+      };
+    }
+
+    return context.executeSpeedhack({
+      session: {
+        title: effectiveTitle,
+      },
+    });
   }
 }
 

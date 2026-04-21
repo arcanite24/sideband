@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { SessionContext } from '../../src/host/types.js';
 import type { PluginDescriptor } from '../../src/plugins/manifest.js';
@@ -78,17 +78,17 @@ describe('PluginRuntime', () => {
     );
   });
 
-  it('returns an honest unsupported result for speedhack actions without crashing the host runtime', async () => {
-    let session = createSessionContext({
-      phase: 'active',
-      availability: 'available',
-      message: 'Session detected.',
-      activeSession: { title: 'Living Room PC' },
-    });
-
+  it('returns an honest unsupported result when the host capability is unavailable', async () => {
     const runtime = new PluginRuntime({
       descriptors: createBuiltInPluginDescriptors(),
-      getSessionContext: () => session,
+      getSessionContext: () =>
+        createSessionContext({
+          phase: 'active',
+          availability: 'available',
+          message: 'Session detected.',
+          activeSession: { title: 'Living Room PC' },
+        }),
+      getCapabilityStatus: () => 'unsupported',
       onSnapshot() {},
     });
 
@@ -98,7 +98,7 @@ describe('PluginRuntime', () => {
 
     expect(result).toEqual({
       status: 'unsupported',
-      message: 'Speedhack is not yet supported for Living Room PC on this host.',
+      message: 'Speedhack is not supported by this host runtime yet.',
     });
     expect(runtime.getSnapshot()).toEqual(
       expect.arrayContaining([
@@ -107,6 +107,55 @@ describe('PluginRuntime', () => {
           lastAction: expect.objectContaining({
             actionId: 'speedhack.toggle',
             status: 'unsupported',
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it('executes speedhack through the host capability adapter and records the result', async () => {
+    const executeSpeedhack = vi.fn(async () => ({
+      status: 'ok' as const,
+      message: 'Speedhack toggled for Living Room PC.',
+    }));
+
+    const runtime = new PluginRuntime({
+      descriptors: createBuiltInPluginDescriptors(),
+      getSessionContext: () =>
+        createSessionContext({
+          phase: 'active',
+          availability: 'available',
+          message: 'Session detected.',
+          activeSession: { title: 'Living Room PC' },
+        }),
+      getCapabilityStatus: () => 'ready',
+      executeSpeedhack,
+      onSnapshot() {},
+    });
+
+    await runtime.initialize();
+
+    const result = await runtime.runAction('session-pack', { actionId: 'speedhack.toggle' });
+
+    expect(result).toEqual({
+      status: 'ok',
+      message: 'Speedhack toggled for Living Room PC.',
+    });
+    expect(executeSpeedhack).toHaveBeenCalledTimes(1);
+    expect(executeSpeedhack).toHaveBeenCalledWith(
+      expect.objectContaining({
+        session: expect.objectContaining({ title: 'Living Room PC' }),
+      }),
+    );
+    expect(runtime.getSnapshot()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          pluginId: 'session-pack',
+          health: 'healthy',
+          lastAction: expect.objectContaining({
+            actionId: 'speedhack.toggle',
+            status: 'ok',
+            message: 'Speedhack toggled for Living Room PC.',
           }),
         }),
       ]),

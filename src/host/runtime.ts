@@ -1,7 +1,7 @@
 import { DiagnosticsStore } from './diagnostics.js';
 import type { InputAdapter, SummonPort } from './summon-service.js';
 import { SummonService } from './summon-service.js';
-import type { PluginActionResult } from '../plugins/manifest.js';
+import type { PluginActionResult, PluginCapabilityStatus, PluginSpeedhackRequest } from '../plugins/manifest.js';
 import { PluginRuntime } from '../plugins/runtime.js';
 import { createBuiltInPluginDescriptors } from '../plugins/session-pack.js';
 import type { SessionContext } from './types.js';
@@ -11,6 +11,8 @@ export interface ResidentRuntimeDependencies {
   input: InputAdapter;
   port: SummonPort;
   startup?: () => Promise<void>;
+  getCapabilityStatus?: (capability: 'speedhack') => PluginCapabilityStatus;
+  executeSpeedhack?: (input: PluginSpeedhackRequest) => Promise<PluginActionResult>;
 }
 
 export class ResidentRuntime {
@@ -28,6 +30,11 @@ export class ResidentRuntime {
     this.pluginRuntime = new PluginRuntime({
       descriptors: createBuiltInPluginDescriptors(),
       getSessionContext: () => this.diagnostics.getState().session,
+      getCapabilityStatus: (capability) => this.dependencies.getCapabilityStatus?.(capability) ?? 'unsupported',
+      executeSpeedhack: (input) => this.dependencies.executeSpeedhack?.(input) ?? Promise.resolve({
+        status: 'unsupported',
+        message: 'Speedhack is not supported by this host runtime yet.',
+      }),
       onSnapshot: (snapshot) => {
         this.diagnostics.recordPluginRuntime(snapshot);
       },

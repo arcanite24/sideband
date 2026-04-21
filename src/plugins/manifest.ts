@@ -30,6 +30,8 @@ export interface PluginActionResult {
 
 export interface PluginActionContext {
   getSessionContext(): PluginSessionContext;
+  getCapabilityStatus(capability: 'speedhack'): PluginCapabilityStatus;
+  executeSpeedhack(input: PluginSpeedhackRequest): Promise<PluginActionResult>;
 }
 
 export interface PluginSessionContext {
@@ -38,9 +40,17 @@ export interface PluginSessionContext {
   title: string | null;
 }
 
+export type PluginCapabilityStatus = 'ready' | 'unsupported';
+
+export interface PluginSpeedhackRequest {
+  session: {
+    title: string | null;
+  };
+}
+
 export interface PluginBootstrapContext {
   getSessionContext(): PluginSessionContext;
- }
+}
 
 export interface PluginInstance {
   runAction(request: PluginActionRequest, context: PluginActionContext): Promise<PluginActionResult>;

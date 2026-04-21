@@ -1,7 +1,12 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
-import { PluginDiagnosticsSidebar, PluginSurfaceContent, createPluginSurfaces } from '../../src/renderer/components/plugin-surfaces.js';
+import {
+  PluginDiagnosticsSidebar,
+  PluginSurfaceContent,
+  PluginSurfaceQuickActions,
+  createPluginSurfaces,
+} from '../../src/renderer/components/plugin-surfaces.js';
 import { resolveHandheldLayout } from '../../src/renderer/layout/handheld-layout.js';
 import { createDefaultRuntimeSnapshot } from '../../src/shared/runtime-contract.js';
 
@@ -76,7 +81,7 @@ describe('plugin surfaces', () => {
           lastAction: {
             actionId: 'speedhack.toggle',
             status: 'unsupported',
-            message: 'Speedhack is not yet supported for Living Room PC on this host.',
+            message: 'Speedhack is not supported by this host runtime yet.',
             timestamp: '2026-04-20T23:00:00.000Z',
           },
         }),
@@ -100,10 +105,44 @@ describe('plugin surfaces', () => {
       </div>,
     );
 
-    expect(screen.getByText('Speedhack is not yet supported for Living Room PC on this host.')).toBeInTheDocument();
+    expect(screen.getAllByText('Speedhack is not supported by this host runtime yet.').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('session-pack')).toBeInTheDocument();
     expect(screen.getByText('speedhack.toggle → unsupported')).toBeInTheDocument();
-    expect(screen.getByText(/speedhack is not yet supported for Living Room PC on this host\./i)).toBeInTheDocument();
+    expect(screen.getAllByText(/speedhack is not supported by this host runtime yet\./i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('renders a callable speedhack action surface and reports action outcomes', async () => {
+    cleanup();
+    const runAction = vi.fn(async () => ({
+      status: 'ok' as const,
+      message: 'Speedhack toggled for Living Room PC.',
+    }));
+
+    const snapshot = {
+      ...createDefaultRuntimeSnapshot(),
+      session: {
+        phase: 'active' as const,
+        availability: 'available' as const,
+        source: 'host-session-probe' as const,
+        message: 'Moonlight session detected.',
+        activeSession: { title: 'Living Room PC' },
+      },
+      plugins: [createSessionPackSnapshot()],
+    };
+
+    const layout = resolveHandheldLayout({ viewportWidth: 1280 });
+    const surface = createPluginSurfaces(snapshot).find((entry) => entry.id === 'speedhack');
+
+    expect(surface).toBeDefined();
+
+    render(surface ? <PluginSurfaceQuickActions surface={surface} runPluginAction={runAction} /> : null);
+
+    const button = screen.getByRole('button', { name: /run speedhack/i });
+    expect(button).toBeEnabled();
+    button.click();
+
+    expect(await screen.findByText('Speedhack toggled for Living Room PC.')).toBeInTheDocument();
+    expect(runAction).toHaveBeenCalledWith('session-pack', 'speedhack.toggle');
   });
 
   it('keeps diagnostics inspectable when plugin snapshots are missing', () => {

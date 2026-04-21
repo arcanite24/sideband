@@ -1,5 +1,6 @@
 import React from 'react';
 
+import type { PluginActionResult } from '../../plugins/manifest.js';
 import type { RuntimePluginSnapshot, RuntimeSnapshot } from '../../shared/runtime-contract.js';
 import type { HandheldLayoutState } from '../layout/handheld-layout.js';
 
@@ -125,9 +126,10 @@ export interface PluginSurfaceContentProps {
   visible: boolean;
   degraded: boolean;
   layout: HandheldLayoutState;
+  runPluginAction?: (pluginId: string, actionId: string) => Promise<PluginActionResult>;
 }
 
-export function PluginSurfaceContent({ surface, state, visible, degraded, layout }: PluginSurfaceContentProps) {
+export function PluginSurfaceContent({ surface, state, visible, degraded, layout, runPluginAction }: PluginSurfaceContentProps) {
   const cardColumns = layout.mode === 'compact' ? 1 : 3;
   const plugin = surface.plugin;
   const lastActionMessage = plugin?.lastAction?.message ?? 'No plugin actions have been run yet.';
@@ -147,13 +149,16 @@ export function PluginSurfaceContent({ surface, state, visible, degraded, layout
       );
     case 'speedhack':
       return (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
-          <MetricCard label="Action" value={plugin?.actions.find((action) => action.id === 'speedhack.toggle')?.title ?? 'Speedhack'} />
-          <MetricCard label="Result" value={plugin?.lastAction?.status ?? (state.session.phase === 'active' ? 'ready to evaluate' : 'unsupported')} />
-          <MetricCard label="Last action message" value={lastActionMessage} />
-          <MetricCard label="Session gate" value={state.session.phase === 'active' ? 'Active session present' : 'No active session available'} />
-          <MetricCard label="Shell posture" value={visible ? 'Surface mounted inside live shell' : 'Surface remains inspectable while shell is parked'} />
-          <MetricCard label="Failure posture" value={degraded ? 'Keep unsupported/error state visible for debugging.' : 'Show honest result without crashing the host.'} />
+        <div style={{ display: 'grid', gap: '16px' }}>
+          <PluginSurfaceQuickActions surface={surface} runPluginAction={runPluginAction} />
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
+            <MetricCard label="Action" value={plugin?.actions.find((action) => action.id === 'speedhack.toggle')?.title ?? 'Speedhack'} />
+            <MetricCard label="Result" value={plugin?.lastAction?.status ?? (state.session.phase === 'active' ? 'ready to evaluate' : 'unsupported')} />
+            <MetricCard label="Last action message" value={lastActionMessage} />
+            <MetricCard label="Session gate" value={state.session.phase === 'active' ? 'Active session present' : 'No active session available'} />
+            <MetricCard label="Shell posture" value={visible ? 'Surface mounted inside live shell' : 'Surface remains inspectable while shell is parked'} />
+            <MetricCard label="Failure posture" value={degraded ? 'Keep unsupported/error state visible for debugging.' : 'Show honest result without crashing the host.'} />
+          </div>
         </div>
       );
     case 'profiles-shortcuts':
@@ -185,6 +190,86 @@ export function PluginSurfaceContent({ surface, state, visible, degraded, layout
         </div>
       );
   }
+}
+
+export interface PluginSurfaceQuickActionsProps {
+  surface: PluginSurfaceState;
+  runPluginAction?: (pluginId: string, actionId: string) => Promise<PluginActionResult>;
+}
+
+export function PluginSurfaceQuickActions({ surface, runPluginAction }: PluginSurfaceQuickActionsProps) {
+  const [pending, setPending] = React.useState(false);
+  const [localResult, setLocalResult] = React.useState<PluginActionResult | null>(null);
+  const action = surface.plugin?.actions.find((entry) => entry.id === 'speedhack.toggle') ?? null;
+  const actionState = localResult ?? surface.plugin?.lastAction ?? null;
+  const disabled = !surface.available || !action || !runPluginAction || pending;
+
+  async function handleRun() {
+    if (!action || !runPluginAction || pending) {
+      return;
+    }
+
+    setPending(true);
+    try {
+      const result = await runPluginAction(surface.pluginId, action.id);
+      setLocalResult(result);
+    } catch (error) {
+      setLocalResult({
+        status: 'error',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section
+      aria-label={`${surface.label} actions`}
+      style={{
+        borderRadius: '16px',
+        padding: '16px',
+        background: 'rgba(8, 15, 27, 0.82)',
+        boxShadow: 'inset 0 0 0 1px rgba(146, 167, 216, 0.12)',
+        display: 'grid',
+        gap: '12px',
+      }}
+    >
+      <div>
+        <div style={{ color: '#8ea4c8', fontSize: '0.76rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Action control</div>
+        <div style={{ marginTop: '8px', lineHeight: 1.5, color: '#d8e2f4' }}>
+          {action?.description ?? 'No executable speedhack action is registered for this plugin.'}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => {
+            void handleRun();
+          }}
+          disabled={disabled}
+          aria-label="Run speedhack"
+          style={{
+            borderRadius: '999px',
+            border: 'none',
+            padding: '10px 16px',
+            background: disabled ? 'rgba(146, 167, 216, 0.18)' : 'rgba(82, 122, 255, 0.88)',
+            color: disabled ? '#8ea4c8' : '#f6f7fb',
+            cursor: disabled ? 'not-allowed' : 'pointer',
+            fontWeight: 600,
+          }}
+        >
+          {pending ? 'Running…' : 'Run Speedhack'}
+        </button>
+        <span style={{ color: surface.available ? '#bcf0cf' : '#ffd79b', lineHeight: 1.5 }}>
+          {surface.available ? 'Action path ready to evaluate.' : 'Action is gated until the host publishes an active session.'}
+        </span>
+      </div>
+      <div style={{ color: actionState?.status === 'error' ? '#ffb5b5' : actionState?.status === 'unsupported' ? '#ffd79b' : '#bcf0cf', lineHeight: 1.5 }}>
+        {actionState?.message ?? 'No action result recorded yet.'}
+      </div>
+    </section>
+  );
 }
 
 export interface PluginDiagnosticsSidebarProps {

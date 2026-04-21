@@ -1,5 +1,6 @@
 import React from 'react';
 
+import type { PluginActionResult } from '../../plugins/manifest.js';
 import type { RuntimeSnapshot } from '../../shared/runtime-contract.js';
 import type { ControllerNavigationState, NavigationDestinationState } from '../controller-navigation.js';
 import type { HandheldLayoutState } from '../layout/handheld-layout.js';
@@ -11,6 +12,7 @@ export interface ControllerShellProps {
   degraded: boolean;
   navigation: ControllerNavigationState;
   layout: HandheldLayoutState;
+  runPluginAction?: (pluginId: string, actionId: string) => Promise<PluginActionResult>;
 }
 
 const statusToneByPhase = {
@@ -27,7 +29,7 @@ const summonLabelByPhase: Record<RuntimeSnapshot['summon']['phase'], string> = {
   failed: 'Summon failed',
 };
 
-export function ControllerShell({ state, visible, degraded, navigation, layout }: ControllerShellProps) {
+export function ControllerShell({ state, visible, degraded, navigation, layout, runPluginAction }: ControllerShellProps) {
   const surfaces = createPluginSurfaces(state);
   const activeSurface = surfaces.find((surface) => surface.id === navigation.active) ?? surfaces[0];
   const lastError = state.summon.error ?? state.lifecycle.lastFailure;
@@ -185,7 +187,14 @@ export function ControllerShell({ state, visible, degraded, navigation, layout }
             </div>
 
             {activeSurface ? (
-              <PluginSurfaceContent surface={activeSurface} state={state} visible={visible} degraded={degraded} layout={layout} />
+              <PluginSurfaceContent
+                surface={activeSurface}
+                state={state}
+                visible={visible}
+                degraded={degraded}
+                layout={layout}
+                runPluginAction={runPluginAction}
+              />
             ) : null}
           </article>
 

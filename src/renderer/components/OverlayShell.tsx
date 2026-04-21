@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import type { PluginActionResult } from '../../plugins/manifest.js';
 import type { RuntimeSnapshot } from '../../shared/runtime-contract.js';
 import {
   createControllerNavigationState,
@@ -14,6 +15,7 @@ export interface OverlayShellProps {
   state: RuntimeSnapshot;
   visible: boolean;
   fallbackState?: RuntimeSnapshot;
+  runPluginAction?: (pluginId: string, actionId: string) => Promise<PluginActionResult>;
 }
 
 function getViewportWidth() {
@@ -24,7 +26,7 @@ function getViewportWidth() {
   return window.innerWidth;
 }
 
-export function OverlayShell({ state, visible, fallbackState }: OverlayShellProps) {
+export function OverlayShell({ state, visible, fallbackState, runPluginAction }: OverlayShellProps) {
   const rootRef = useRef<HTMLElement | null>(null);
   const snapshot = fallbackState ?? state;
   const [navigation, setNavigation] = useState(() => createControllerNavigationState(state));
@@ -196,7 +198,14 @@ export function OverlayShell({ state, visible, fallbackState }: OverlayShellProp
           {pluginBanner}
         </div>
 
-        <ControllerShell state={state} visible={visible} degraded={degraded} navigation={navigation} layout={layout} />
+        <ControllerShell
+          state={state}
+          visible={visible}
+          degraded={degraded}
+          navigation={navigation}
+          layout={layout}
+          runPluginAction={runPluginAction}
+        />
       </div>
     </main>
   );
