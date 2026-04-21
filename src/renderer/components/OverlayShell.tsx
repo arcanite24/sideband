@@ -72,8 +72,12 @@ export function OverlayShell({ state, visible, fallbackState }: OverlayShellProp
   const sessionBanner = state.session.phase === 'active'
     ? `Moonlight session ready: ${state.session.activeSession?.title ?? 'Active session detected'}`
     : state.session.phase === 'inactive'
-      ? 'Moonlight session inactive. Session panels stay limited, but controller navigation remains available.'
+      ? 'Moonlight session inactive. Plugin surfaces stay limited, but controller navigation remains available.'
       : snapshot.session.message;
+
+  const pluginBanner = state.plugins.length > 0
+    ? `${state.plugins.length} plugin pack loaded. Session pack diagnostics stay visible through shared shell surfaces.`
+    : 'No plugin snapshots published yet. Keep diagnostics visible while the host catches up.';
 
   function handleIntent(intent: ControllerIntent) {
     setNavigation((current) => reduceControllerNavigation(current, intent));
@@ -177,6 +181,19 @@ export function OverlayShell({ state, visible, fallbackState }: OverlayShellProp
           }}
         >
           {sessionBanner}
+        </div>
+
+        <div
+          aria-label="plugin runtime banner"
+          style={{
+            padding: '12px 14px',
+            borderRadius: '18px',
+            background: state.plugins.length > 0 ? 'rgba(82, 122, 255, 0.16)' : 'rgba(255, 116, 116, 0.12)',
+            color: state.plugins.length > 0 ? '#cddbff' : '#ffb5b5',
+            boxShadow: 'inset 0 0 0 1px rgba(146, 167, 216, 0.12)',
+          }}
+        >
+          {pluginBanner}
         </div>
 
         <ControllerShell state={state} visible={visible} degraded={degraded} navigation={navigation} layout={layout} />

@@ -1,6 +1,13 @@
 import type { RuntimeSnapshot } from '../shared/runtime-contract.js';
+import { createPluginSurfaces } from './components/plugin-surfaces.js';
 
-export const controllerDestinations = ['home', 'session', 'quick-actions', 'diagnostics'] as const;
+export const controllerDestinations = [
+  'quick-actions',
+  'session-status',
+  'speedhack',
+  'profiles-shortcuts',
+  'diagnostics-debug',
+] as const;
 
 export type ControllerDestination = (typeof controllerDestinations)[number];
 
@@ -24,42 +31,13 @@ export interface ControllerNavigationState {
   destinations: NavigationDestinationState[];
 }
 
-const destinationDefinitions: NavigationDestinationDefinition[] = [
-  {
-    id: 'home',
-    label: 'Home',
-    description: 'Top-level handheld shell overview and status.',
-    actionHint: 'Review shell readiness and current focus availability.',
-  },
-  {
-    id: 'session',
-    label: 'Session Status',
-    description: 'Moonlight session context and honest availability messaging.',
-    actionHint: 'Inspect active, inactive, or unknown session context.',
-  },
-  {
-    id: 'quick-actions',
-    label: 'Quick Actions',
-    description: 'Controller-facing next steps and summon guidance.',
-    actionHint: 'Use the summon chord or review degraded runtime hints.',
-  },
-  {
-    id: 'diagnostics',
-    label: 'Diagnostics',
-    description: 'Startup and summon inspection surfaces for the live boundary.',
-    actionHint: 'Audit lifecycle, summon, and host degradation signals.',
-  },
-];
-
 export function createControllerNavigationState(snapshot: RuntimeSnapshot): ControllerNavigationState {
+  const destinations = createPluginSurfaces(snapshot).map(toNavigationDestinationState);
+
   return {
-    selected: 'home',
-    active: 'home',
-    destinations: destinationDefinitions.map((definition) => ({
-      ...definition,
-      available: isDestinationAvailable(definition.id, snapshot),
-      badge: getDestinationBadge(definition.id, snapshot),
-    })),
+    selected: controllerDestinations[0],
+    active: controllerDestinations[0],
+    destinations,
   };
 }
 
@@ -87,8 +65,8 @@ export function reduceControllerNavigation(
     case 'home':
       return {
         ...state,
-        selected: 'home',
-        active: 'home',
+        selected: controllerDestinations[0],
+        active: controllerDestinations[0],
       };
     default:
       return state;
@@ -101,39 +79,23 @@ export function syncControllerNavigationWithSnapshot(
 ): ControllerNavigationState {
   return {
     ...state,
-    destinations: destinationDefinitions.map((definition) => ({
-      ...definition,
-      available: isDestinationAvailable(definition.id, snapshot),
-      badge: getDestinationBadge(definition.id, snapshot),
-    })),
+    destinations: createPluginSurfaces(snapshot).map(toNavigationDestinationState),
+  };
+}
+
+function toNavigationDestinationState(destination: ReturnType<typeof createPluginSurfaces>[number]): NavigationDestinationState {
+  return {
+    id: destination.id as ControllerDestination,
+    label: destination.label,
+    description: destination.description,
+    actionHint: destination.actionHint,
+    available: destination.available,
+    badge: destination.badge,
   };
 }
 
 function getWrappedDestination(current: ControllerDestination, delta: number): ControllerDestination {
   const currentIndex = controllerDestinations.indexOf(current);
   const nextIndex = (currentIndex + delta + controllerDestinations.length) % controllerDestinations.length;
-  return controllerDestinations[nextIndex] ?? 'home';
-}
-
-function isDestinationAvailable(destination: ControllerDestination, snapshot: RuntimeSnapshot) {
-  if (destination !== 'session') {
-    return true;
-  }
-
-  return snapshot.session.phase === 'active';
-}
-
-function getDestinationBadge(destination: ControllerDestination, snapshot: RuntimeSnapshot) {
-  switch (destination) {
-    case 'home':
-      return snapshot.overlay.focused ? 'Focused' : 'Degraded';
-    case 'session':
-      return snapshot.session.phase;
-    case 'quick-actions':
-      return snapshot.summon.phase === 'failed' ? 'Retry aware' : 'Ready';
-    case 'diagnostics':
-      return snapshot.lifecycle.phase === 'startup-failed' ? 'Attention' : 'Visible';
-    default:
-      return 'Visible';
-  }
+  return controllerDestinations[nextIndex] ?? controllerDestinations[0];
 }

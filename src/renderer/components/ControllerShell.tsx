@@ -3,6 +3,7 @@ import React from 'react';
 import type { RuntimeSnapshot } from '../../shared/runtime-contract.js';
 import type { ControllerNavigationState, NavigationDestinationState } from '../controller-navigation.js';
 import type { HandheldLayoutState } from '../layout/handheld-layout.js';
+import { createPluginSurfaces, PluginDiagnosticsSidebar, PluginSurfaceContent } from './plugin-surfaces.js';
 
 export interface ControllerShellProps {
   state: RuntimeSnapshot;
@@ -27,9 +28,8 @@ const summonLabelByPhase: Record<RuntimeSnapshot['summon']['phase'], string> = {
 };
 
 export function ControllerShell({ state, visible, degraded, navigation, layout }: ControllerShellProps) {
-  const activeDestination = navigation.destinations.find((destination) => destination.id === navigation.active) ?? navigation.destinations[0];
-  const sessionCopy = getSessionCopy(state);
-  const actionHints = getActionHints(state);
+  const surfaces = createPluginSurfaces(state);
+  const activeSurface = surfaces.find((surface) => surface.id === navigation.active) ?? surfaces[0];
   const lastError = state.summon.error ?? state.lifecycle.lastFailure;
 
   return (
@@ -84,10 +84,10 @@ export function ControllerShell({ state, visible, degraded, navigation, layout }
                 textWrap: 'balance',
               }}
             >
-              Controller-first shell
+              Plugin-driven controller shell
             </h1>
             <p style={{ margin: '12px 0 0', color: '#cbd9f3', maxWidth: '32rem', lineHeight: 1.5 }}>
-              Traverse handheld overlay surfaces without hover-only UI. Selection is explicit, diagnostics stay visible,
+              Traverse first-party plugin surfaces without hover-only UI. Selection is explicit, diagnostics stay visible,
               and session state remains honest even when Moonlight context is limited.
             </p>
           </div>
@@ -137,7 +137,7 @@ export function ControllerShell({ state, visible, degraded, navigation, layout }
           }}
         >
           <article
-            aria-label={`${activeDestination?.label ?? 'Home'} panel`}
+            aria-label={`${activeSurface?.label ?? 'Plugin'} panel`}
             style={{
               minHeight: `${layout.panelMinHeight}px`,
               borderRadius: '18px',
@@ -163,139 +163,51 @@ export function ControllerShell({ state, visible, degraded, navigation, layout }
                 width: 'fit-content',
               }}
             >
-              {visible ? 'Summoned shell surface mounted' : 'Shell parked and waiting'}
+              {visible ? 'Summoned plugin surface mounted' : 'Plugin surface parked and waiting'}
             </div>
 
             <div>
               <p style={{ margin: 0, color: '#8ea4c8', textTransform: 'uppercase', letterSpacing: '0.12em', fontSize: '0.72rem' }}>
-                Selected destination
+                Selected plugin surface
               </p>
-              <h2 style={{ margin: '8px 0 0', fontSize: layout.mode === 'compact' ? '1.55rem' : '1.8rem' }}>{activeDestination?.label}</h2>
+              <h2 style={{ margin: '8px 0 0', fontSize: layout.mode === 'compact' ? '1.55rem' : '1.8rem' }}>{activeSurface?.label}</h2>
               <p style={{ margin: '10px 0 0', color: '#dbe5f7', lineHeight: 1.55, maxWidth: '34rem' }}>
-                {activeDestination?.description}
+                {activeSurface?.description}
               </p>
               <p style={{ margin: '12px 0 0', color: '#9eb1d2', lineHeight: 1.55 }}>
-                {activeDestination?.actionHint}
+                {activeSurface?.actionHint}
+              </p>
+              <p style={{ margin: '12px 0 0', color: '#bcd0f2', lineHeight: 1.55 }}>
+                {activeSurface?.plugin
+                  ? `${activeSurface.plugin.displayName} · ${activeSurface.plugin.lifecycle} · ${activeSurface.plugin.health}`
+                  : 'Session pack diagnostics are missing from the host snapshot.'}
               </p>
             </div>
 
-            {renderActivePanel(activeDestination?.id ?? 'home', state, sessionCopy, actionHints, layout)}
+            {activeSurface ? (
+              <PluginSurfaceContent surface={activeSurface} state={state} visible={visible} degraded={degraded} layout={layout} />
+            ) : null}
           </article>
 
-          <aside
-            aria-label="runtime diagnostics sidebar"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: `repeat(${layout.diagnosticsColumns}, minmax(0, 1fr))`,
-              gap: '16px',
-            }}
-          >
-            <DiagnosticPanel title="Session status">
-              <DiagnosticRow label="Phase" value={state.session.phase} tone={state.session.phase === 'active' ? 'ready' : 'blocked'} />
-              <DiagnosticRow label="Availability" value={state.session.availability} tone={state.session.availability === 'available' ? 'ready' : 'warming'} />
-              <DiagnosticRow label="Current context" value={sessionCopy.context} />
-              <DiagnosticRow label="Message" value={state.session.message} tone={state.session.phase === 'active' ? 'ready' : 'warming'} />
-            </DiagnosticPanel>
-
-            <DiagnosticPanel title="Runtime diagnostics">
-              <DiagnosticRow label="Lifecycle" value={state.lifecycle.phase} tone={statusToneByPhase[state.lifecycle.phase]} />
-              <DiagnosticRow label="Lifecycle message" value={state.lifecycle.message} tone={statusToneByPhase[state.lifecycle.phase]} />
-              <DiagnosticRow label="Last failure" value={state.lifecycle.lastFailure ?? 'None recorded'} tone={state.lifecycle.lastFailure ? 'blocked' : 'ready'} />
-              <DiagnosticRow label="Summon" value={summonLabelByPhase[state.summon.phase]} tone={state.summon.phase === 'failed' ? 'blocked' : 'warming'} />
-              <DiagnosticRow label="Last source" value={state.summon.lastSource ?? 'No summon attempts yet'} />
-              <DiagnosticRow label="Last error" value={lastError ?? 'No current error'} tone={lastError ? 'blocked' : 'ready'} />
-            </DiagnosticPanel>
-          </aside>
+          <PluginDiagnosticsSidebar state={state} layout={layout} />
         </div>
+
+        <footer
+          aria-label="controller shell footer diagnostics"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: layout.mode === 'compact' ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))',
+            gap: '12px',
+            marginTop: '18px',
+          }}
+        >
+          <FooterMetric label="Summon state" value={summonLabelByPhase[state.summon.phase]} />
+          <FooterMetric label="Last source" value={state.summon.lastSource ?? 'No summon attempts yet'} />
+          <FooterMetric label="Last host error" value={lastError ?? 'No current host error'} />
+        </footer>
       </div>
     </section>
   );
-}
-
-function renderActivePanel(
-  destination: ControllerNavigationState['active'],
-  state: RuntimeSnapshot,
-  sessionCopy: ReturnType<typeof getSessionCopy>,
-  actionHints: string[],
-  layout: HandheldLayoutState,
-) {
-  const cardColumns = layout.mode === 'compact' ? 1 : 3;
-
-  switch (destination) {
-    case 'session':
-      return (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
-          <MetricCard label="Session context" value={sessionCopy.context} />
-          <MetricCard label="Visibility rule" value={sessionCopy.visibilityRule} />
-          <MetricCard label="Active title" value={state.session.activeSession?.title ?? 'No active session title available'} />
-        </div>
-      );
-    case 'quick-actions':
-      return (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
-          {actionHints.map((hint) => (
-            <MetricCard key={hint} label="Action hint" value={hint} />
-          ))}
-        </div>
-      );
-    case 'diagnostics':
-      return (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
-          <MetricCard label="Runtime phase" value={state.lifecycle.phase} />
-          <MetricCard label="Last summon result" value={summonLabelByPhase[state.summon.phase]} />
-          <MetricCard label="Chord source" value={state.summon.lastSource ?? 'Waiting for L3 + R3'} />
-          <MetricCard label="Focus state" value={state.overlay.focused ? 'Focusable and frontmost' : 'Rendered but not focused'} />
-        </div>
-      );
-    case 'home':
-    default:
-      return (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
-          <MetricCard label="Runtime message" value={state.lifecycle.message} />
-          <MetricCard label="Session summary" value={sessionCopy.summary} />
-          <MetricCard label="Primary action" value={actionHints[0] ?? 'Keep the shell available and visible.'} />
-        </div>
-      );
-  }
-}
-
-function getSessionCopy(state: RuntimeSnapshot) {
-  if (state.session.phase === 'active') {
-    return {
-      context: 'Moonlight session detected',
-      summary: state.session.activeSession?.title ?? 'Active session available',
-      visibilityRule: 'Show session details in-band while keeping diagnostics visible.',
-    };
-  }
-
-  if (state.session.phase === 'inactive') {
-    return {
-      context: 'No active Moonlight session',
-      summary: 'Session-specific panels remain limited but the shell stays usable.',
-      visibilityRule: 'Preserve shell navigation and present inactive state honestly.',
-    };
-  }
-
-  return {
-    context: 'Moonlight session context unavailable',
-    summary: 'Detection support is limited in this environment, but shell navigation remains available.',
-    visibilityRule: 'Do not hide the shell when session context is unknown or unavailable.',
-  };
-}
-
-function getActionHints(state: RuntimeSnapshot) {
-  const hints = [
-    state.summon.phase === 'summoned' ? 'Press A to stay in the current destination.' : 'Use the summon chord (L3 + R3) to reopen the shell.',
-    state.overlay.focused ? 'Use D-pad left/right to move selection between destinations.' : 'Focus hooks are degraded here, so keep diagnostics visible while testing.',
-  ];
-
-  if (state.session.phase === 'active') {
-    hints.push('Review the active session panel before launching session-aware actions.');
-  } else {
-    hints.push('Session-aware actions stay limited until Moonlight context is active.');
-  }
-
-  return hints;
 }
 
 interface DestinationCardProps {
@@ -383,67 +295,23 @@ function StatusChip({ label, value, tone }: StatusChipProps) {
   );
 }
 
-interface MetricCardProps {
+interface FooterMetricProps {
   label: string;
   value: string;
 }
 
-function MetricCard({ label, value }: MetricCardProps) {
+function FooterMetric({ label, value }: FooterMetricProps) {
   return (
     <div
       style={{
         borderRadius: '16px',
         padding: '14px 16px',
-        background: 'rgba(10, 18, 31, 0.72)',
-        boxShadow: 'inset 0 0 0 1px rgba(146, 167, 216, 0.14)',
-      }}
-    >
-      <div style={{ color: '#8ea4c8', fontSize: '0.76rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{label}</div>
-      <div style={{ marginTop: '10px', fontSize: '0.98rem', lineHeight: 1.45, fontVariantNumeric: 'tabular-nums', textWrap: 'pretty' }}>{value}</div>
-    </div>
-  );
-}
-
-interface DiagnosticPanelProps {
-  title: string;
-  children: React.ReactNode;
-}
-
-function DiagnosticPanel({ title, children }: DiagnosticPanelProps) {
-  return (
-    <section
-      aria-label={title}
-      style={{
-        borderRadius: '18px',
-        padding: '18px',
         background: 'rgba(8, 15, 27, 0.82)',
         boxShadow: 'inset 0 0 0 1px rgba(146, 167, 216, 0.12)',
       }}
     >
-      <h2 style={{ margin: 0, fontSize: '1rem' }}>{title}</h2>
-      <div style={{ display: 'grid', gap: '12px', marginTop: '14px' }}>{children}</div>
-    </section>
-  );
-}
-
-interface DiagnosticRowProps {
-  label: string;
-  value: string;
-  tone?: 'warming' | 'ready' | 'blocked' | 'standby';
-}
-
-function DiagnosticRow({ label, value, tone = 'warming' }: DiagnosticRowProps) {
-  const colors = {
-    standby: '#b7c7e3',
-    warming: '#d8e2f4',
-    ready: '#bcf0cf',
-    blocked: '#ffb5b5',
-  }[tone];
-
-  return (
-    <div>
       <div style={{ color: '#8ea4c8', fontSize: '0.76rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{label}</div>
-      <div style={{ marginTop: '6px', color: colors, lineHeight: 1.5, textWrap: 'pretty' }}>{value}</div>
+      <div style={{ marginTop: '6px', color: '#d8e2f4', lineHeight: 1.5 }}>{value}</div>
     </div>
   );
 }

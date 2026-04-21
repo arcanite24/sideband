@@ -12,16 +12,17 @@ function buildSnapshot() {
 }
 
 describe('controller navigation', () => {
-  it('starts on home with home selected and activated', () => {
+  it('starts on quick actions with plugin surfaces selected and activated', () => {
     const navigation = createControllerNavigationState(buildSnapshot());
 
-    expect(navigation.selected).toBe('home');
-    expect(navigation.active).toBe('home');
+    expect(navigation.selected).toBe('quick-actions');
+    expect(navigation.active).toBe('quick-actions');
     expect(navigation.destinations.map((destination) => destination.id)).toEqual([
-      'home',
-      'session',
       'quick-actions',
-      'diagnostics',
+      'session-status',
+      'speedhack',
+      'profiles-shortcuts',
+      'diagnostics-debug',
     ]);
   });
 
@@ -30,27 +31,28 @@ describe('controller navigation', () => {
     const movedNext = reduceControllerNavigation(initial, 'next');
     const movedPrevious = reduceControllerNavigation(initial, 'previous');
 
-    expect(movedNext.selected).toBe('session');
-    expect(movedPrevious.selected).toBe('diagnostics');
+    expect(movedNext.selected).toBe('session-status');
+    expect(movedPrevious.selected).toBe('diagnostics-debug');
   });
 
-  it('activates the selected destination and returns home on back/home', () => {
+  it('activates the selected destination and returns to quick actions on back/home', () => {
     const initial = createControllerNavigationState(buildSnapshot());
-    const selected = reduceControllerNavigation(initial, 'next');
+    const selected = reduceControllerNavigation(reduceControllerNavigation(initial, 'next'), 'next');
     const activated = reduceControllerNavigation(selected, 'activate');
     const backedOut = reduceControllerNavigation(activated, 'back');
     const homeReset = reduceControllerNavigation(activated, 'home');
 
-    expect(activated.active).toBe('session');
-    expect(backedOut.selected).toBe('home');
-    expect(backedOut.active).toBe('home');
-    expect(homeReset.selected).toBe('home');
-    expect(homeReset.active).toBe('home');
+    expect(activated.active).toBe('speedhack');
+    expect(backedOut.selected).toBe('quick-actions');
+    expect(backedOut.active).toBe('quick-actions');
+    expect(homeReset.selected).toBe('quick-actions');
+    expect(homeReset.active).toBe('quick-actions');
   });
 
-  it('marks session destination unavailable until the snapshot reports an active session', () => {
+  it('keeps shell surfaces visible for unknown sessions while exposing speedhack as unsupported until active', () => {
     const initial = createControllerNavigationState(buildSnapshot());
-    const inactiveSession = initial.destinations.find((destination) => destination.id === 'session');
+    const unknownSession = initial.destinations.find((destination) => destination.id === 'speedhack');
+    const sessionStatus = initial.destinations.find((destination) => destination.id === 'session-status');
 
     const activeSnapshot = {
       ...buildSnapshot(),
@@ -63,14 +65,33 @@ describe('controller navigation', () => {
           title: 'Cloud session',
         },
       },
+      plugins: [
+        {
+          pluginId: 'session-pack',
+          displayName: 'Session Pack',
+          version: '1.0.0',
+          source: 'built-in' as const,
+          capabilities: ['session-read', 'session-action'] as const,
+          lifecycle: 'ready' as const,
+          health: 'healthy' as const,
+          actions: [{ id: 'speedhack.toggle', title: 'Speedhack', description: 'Toggle speedhack.' }],
+          lastError: null,
+          lastAction: null,
+        },
+      ],
     };
 
     const synced = syncControllerNavigationWithSnapshot(initial, activeSnapshot);
-    const activeSession = synced.destinations.find((destination) => destination.id === 'session');
+    const activeSpeedhack = synced.destinations.find((destination) => destination.id === 'speedhack');
+    const activeSession = synced.destinations.find((destination) => destination.id === 'session-status');
 
-    expect(inactiveSession?.available).toBe(false);
-    expect(inactiveSession?.badge).toBe('unknown');
+    expect(sessionStatus?.available).toBe(false);
+    expect(sessionStatus?.badge).toBe('Missing');
+    expect(unknownSession?.available).toBe(false);
+    expect(unknownSession?.badge).toBe('Missing');
     expect(activeSession?.available).toBe(true);
     expect(activeSession?.badge).toBe('active');
+    expect(activeSpeedhack?.available).toBe(true);
+    expect(activeSpeedhack?.badge).toBe('Ready');
   });
 });

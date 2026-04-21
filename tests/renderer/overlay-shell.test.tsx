@@ -55,6 +55,29 @@ function buildState(overrides: Partial<RuntimeSnapshot>): RuntimeSnapshot {
       ...base.session,
       ...overrides.session,
     },
+    plugins: overrides.plugins ?? base.plugins,
+  };
+}
+
+function createSessionPackSnapshot(overrides: Partial<RuntimeSnapshot['plugins'][number]> = {}): RuntimeSnapshot['plugins'][number] {
+  return {
+    pluginId: 'session-pack',
+    displayName: 'Session Pack',
+    version: '1.0.0',
+    source: 'built-in',
+    capabilities: ['session-read', 'session-action'],
+    lifecycle: 'ready',
+    health: 'healthy',
+    actions: [
+      {
+        id: 'speedhack.toggle',
+        title: 'Speedhack',
+        description: 'Attempt to apply a session-aware speedhack action or return an honest unsupported result.',
+      },
+    ],
+    lastError: null,
+    lastAction: null,
+    ...overrides,
   };
 }
 
@@ -64,7 +87,7 @@ describe('OverlayShell', () => {
     window.innerWidth = 1280;
   });
 
-  it('renders an idle parked shell with controller guidance and unknown-session fallback messaging', () => {
+  it('renders an idle parked shell with plugin banners and unknown-session fallback messaging', () => {
     const api = new FakeRuntimeStatusApi(
       buildState({
         lifecycle: { phase: 'running', message: 'Resident host running', lastFailure: null },
@@ -77,6 +100,7 @@ describe('OverlayShell', () => {
           message: 'Moonlight session detection is not available in this environment yet.',
           activeSession: null,
         },
+        plugins: [createSessionPackSnapshot()],
       }),
     );
 
@@ -86,21 +110,22 @@ describe('OverlayShell', () => {
     expect(dialog).toHaveAttribute('tabindex', '0');
     expect(dialog).toHaveAttribute('data-overlay-visible', 'false');
     expect(dialog).toHaveAttribute('data-overlay-degraded', 'true');
-    expect(dialog).toHaveAttribute('data-controller-selected', 'home');
-    expect(dialog).toHaveAttribute('data-controller-active', 'home');
+    expect(dialog).toHaveAttribute('data-controller-selected', 'quick-actions');
+    expect(dialog).toHaveAttribute('data-controller-active', 'quick-actions');
     expect(dialog).toHaveAttribute('data-layout-mode', 'comfortable');
     expect(dialog).toHaveAttribute('data-layout-shell-columns', 'split');
     expect(dialog).toHaveAttribute('data-layout-destination-columns', '4');
     expect(screen.getByText(/d-pad left\/right changes selection/i)).toBeInTheDocument();
     expect(screen.getAllByText(/moonlight session detection is not available in this environment yet/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/detection support is limited in this environment, but shell navigation remains available/i)).toBeInTheDocument();
-    expect(screen.getByText('Shell parked and waiting')).toBeInTheDocument();
+    expect(screen.getByText(/1 plugin pack loaded\. session pack diagnostics stay visible through shared shell surfaces/i)).toBeInTheDocument();
+    expect(screen.getByText('Plugin surface parked and waiting')).toBeInTheDocument();
     expect(
       screen.getByText(/overlay shell is rendered, but live windows focus hooks are unavailable/i),
     ).toBeInTheDocument();
+    expect(screen.getAllByText(/controller-ready plugin actions and next-step guidance from the session pack/i).length).toBeGreaterThan(0);
   });
 
-  it('adapts to narrow handheld widths while keeping fallback messaging visible', () => {
+  it('adapts to narrow handheld widths while keeping plugin diagnostics visible', () => {
     window.innerWidth = 640;
 
     const api = new FakeRuntimeStatusApi(
@@ -115,6 +140,7 @@ describe('OverlayShell', () => {
           message: 'Moonlight session probe succeeded, but no active session is present.',
           activeSession: null,
         },
+        plugins: [createSessionPackSnapshot()],
       }),
     );
 
@@ -126,7 +152,7 @@ describe('OverlayShell', () => {
     expect(dialog).toHaveAttribute('data-layout-destination-columns', '1');
     expect(dialog).toHaveAttribute('data-layout-diagnostics-columns', '1');
     expect(dialog).toHaveAttribute('data-layout-stacked-status', 'true');
-    expect(screen.getByText(/moonlight session inactive\. session panels stay limited/i)).toBeInTheDocument();
+    expect(screen.getByText(/moonlight session inactive\. plugin surfaces stay limited/i)).toBeInTheDocument();
 
     const controllerShell = screen.getByLabelText('controller shell');
     expect(controllerShell).toHaveAttribute('data-layout-mode', 'compact');
@@ -134,9 +160,10 @@ describe('OverlayShell', () => {
 
     const diagnosticsSidebar = screen.getByLabelText(/runtime diagnostics sidebar/i);
     expect(diagnosticsSidebar).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /session pack diagnostics/i })).toBeInTheDocument();
   });
 
-  it('renders summoned state with active session context and controller-selectable destinations', () => {
+  it('renders summoned state with active session context and controller-selectable plugin surfaces', () => {
     const api = new FakeRuntimeStatusApi(
       buildState({
         lifecycle: { phase: 'running', message: 'Resident host running', lastFailure: null },
@@ -151,6 +178,7 @@ describe('OverlayShell', () => {
             title: 'Steam Deck stream',
           },
         },
+        plugins: [createSessionPackSnapshot()],
       }),
     );
 
@@ -160,21 +188,21 @@ describe('OverlayShell', () => {
     expect(dialog).toHaveAttribute('data-overlay-visible', 'true');
     expect(dialog).toHaveAttribute('data-overlay-degraded', 'false');
     expect(document.activeElement).toBe(dialog);
-    expect(screen.getByText('Summoned shell surface mounted')).toBeInTheDocument();
+    expect(screen.getByText('Summoned plugin surface mounted')).toBeInTheDocument();
     expect(screen.getByText(/moonlight session ready: steam deck stream/i)).toBeInTheDocument();
     expect(screen.getAllByText('active')).not.toHaveLength(0);
 
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
-    expect(dialog).toHaveAttribute('data-controller-selected', 'session');
-    expect(dialog).toHaveAttribute('data-controller-active', 'home');
+    expect(dialog).toHaveAttribute('data-controller-selected', 'session-status');
+    expect(dialog).toHaveAttribute('data-controller-active', 'quick-actions');
 
     fireEvent.keyDown(dialog, { key: 'Enter' });
-    expect(dialog).toHaveAttribute('data-controller-active', 'session');
+    expect(dialog).toHaveAttribute('data-controller-active', 'session-status');
     expect(screen.getByRole('article', { name: /session status panel/i })).toBeInTheDocument();
     expect(screen.getByText('Steam Deck stream')).toBeInTheDocument();
   });
 
-  it('shows startup and summon failures while allowing controller navigation back home', () => {
+  it('shows startup, summon, and plugin failures while allowing controller navigation back home', () => {
     const api = new FakeRuntimeStatusApi(
       buildState({
         lifecycle: {
@@ -195,6 +223,18 @@ describe('OverlayShell', () => {
           message: 'Moonlight session probe succeeded, but no active session is present.',
           activeSession: null,
         },
+        plugins: [
+          createSessionPackSnapshot({
+            health: 'failed',
+            lastError: 'speedhack bridge unavailable',
+            lastAction: {
+              actionId: 'speedhack.toggle',
+              status: 'unsupported',
+              message: 'Speedhack is unavailable because there is no active Moonlight session.',
+              timestamp: '2026-04-20T23:00:00.000Z',
+            },
+          }),
+        ],
       }),
     );
 
@@ -203,16 +243,19 @@ describe('OverlayShell', () => {
     const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
     fireEvent.keyDown(dialog, { key: 'Enter' });
 
-    expect(dialog).toHaveAttribute('data-controller-active', 'quick-actions');
+    expect(dialog).toHaveAttribute('data-controller-active', 'diagnostics-debug');
     expect(screen.getByText(/running in degraded host mode because the live windows startup path is unavailable/i)).toBeInTheDocument();
-    expect(screen.getByText('controller stack unavailable')).toBeInTheDocument();
     expect(screen.getByText('overlay window missing')).toBeInTheDocument();
-    expect(screen.getByText(/moonlight session inactive/i)).toBeInTheDocument();
+    expect(screen.getAllByText('speedhack bridge unavailable').length).toBeGreaterThan(0);
+    expect(screen.getByText(/speedhack is unavailable because there is no active moonlight session/i)).toBeInTheDocument();
+    expect(screen.getByText(/startup-failed/i)).toBeInTheDocument();
 
     fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(dialog).toHaveAttribute('data-controller-selected', 'home');
-    expect(dialog).toHaveAttribute('data-controller-active', 'home');
+    expect(dialog).toHaveAttribute('data-controller-selected', 'quick-actions');
+    expect(dialog).toHaveAttribute('data-controller-active', 'quick-actions');
   });
 });
