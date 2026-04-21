@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { RuntimeSnapshot, RuntimeStatusApi } from '../../src/shared/runtime-contract.js';
@@ -51,6 +51,10 @@ function buildState(overrides: Partial<RuntimeSnapshot>): RuntimeSnapshot {
       ...base.overlay,
       ...overrides.overlay,
     },
+    session: {
+      ...base.session,
+      ...overrides.session,
+    },
   };
 }
 
@@ -59,12 +63,19 @@ describe('OverlayShell', () => {
     document.body.innerHTML = '';
   });
 
-  it('renders an idle parked shell with a focusable dialog root and degraded messaging when not focused', () => {
+  it('renders an idle parked shell with controller guidance and unknown-session fallback messaging', () => {
     const api = new FakeRuntimeStatusApi(
       buildState({
         lifecycle: { phase: 'running', message: 'Resident host running', lastFailure: null },
         summon: { phase: 'idle', lastSource: null, error: null },
         overlay: { focused: false },
+        session: {
+          phase: 'unknown',
+          availability: 'unavailable',
+          source: 'host-session-probe',
+          message: 'Moonlight session detection is not available in this environment yet.',
+          activeSession: null,
+        },
       }),
     );
 
@@ -74,19 +85,32 @@ describe('OverlayShell', () => {
     expect(dialog).toHaveAttribute('tabindex', '0');
     expect(dialog).toHaveAttribute('data-overlay-visible', 'false');
     expect(dialog).toHaveAttribute('data-overlay-degraded', 'true');
+    expect(dialog).toHaveAttribute('data-controller-selected', 'home');
+    expect(dialog).toHaveAttribute('data-controller-active', 'home');
+    expect(screen.getByText(/d-pad left\/right changes selection/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/moonlight session detection is not available in this environment yet/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/detection support is limited in this environment, but shell navigation remains available/i)).toBeInTheDocument();
     expect(screen.getByText('Shell parked and waiting')).toBeInTheDocument();
     expect(
       screen.getByText(/overlay shell is rendered, but live windows focus hooks are unavailable/i),
     ).toBeInTheDocument();
-    expect(screen.getAllByText('Awaiting summon chord')).toHaveLength(2);
   });
 
-  it('renders summoned state with live runtime diagnostics and focused shell status', () => {
+  it('renders summoned state with active session context and controller-selectable destinations', () => {
     const api = new FakeRuntimeStatusApi(
       buildState({
         lifecycle: { phase: 'running', message: 'Resident host running', lastFailure: null },
         summon: { phase: 'summoned', lastSource: 'controller-default-chord', error: null },
         overlay: { focused: true },
+        session: {
+          phase: 'active',
+          availability: 'available',
+          source: 'host-session-probe',
+          message: 'Moonlight session detected.',
+          activeSession: {
+            title: 'Steam Deck stream',
+          },
+        },
       }),
     );
 
@@ -97,12 +121,20 @@ describe('OverlayShell', () => {
     expect(dialog).toHaveAttribute('data-overlay-degraded', 'false');
     expect(document.activeElement).toBe(dialog);
     expect(screen.getByText('Summoned shell surface mounted')).toBeInTheDocument();
-    expect(screen.getAllByText('Overlay live')).toHaveLength(2);
-    expect(screen.getAllByText('controller-default-chord')).toHaveLength(2);
-    expect(screen.getByText(/live runtime focus is active for this shell/i)).toBeInTheDocument();
+    expect(screen.getByText(/moonlight session ready: steam deck stream/i)).toBeInTheDocument();
+    expect(screen.getAllByText('active')).not.toHaveLength(0);
+
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    expect(dialog).toHaveAttribute('data-controller-selected', 'session');
+    expect(dialog).toHaveAttribute('data-controller-active', 'home');
+
+    fireEvent.keyDown(dialog, { key: 'Enter' });
+    expect(dialog).toHaveAttribute('data-controller-active', 'session');
+    expect(screen.getByRole('article', { name: /session status panel/i })).toBeInTheDocument();
+    expect(screen.getByText('Steam Deck stream')).toBeInTheDocument();
   });
 
-  it('shows startup and summon failures with visible diagnostics text', () => {
+  it('shows startup and summon failures while allowing controller navigation back home', () => {
     const api = new FakeRuntimeStatusApi(
       buildState({
         lifecycle: {
@@ -116,14 +148,31 @@ describe('OverlayShell', () => {
           error: 'overlay window missing',
         },
         overlay: { focused: false },
+        session: {
+          phase: 'inactive',
+          availability: 'degraded',
+          source: 'host-session-probe',
+          message: 'Moonlight session probe succeeded, but no active session is present.',
+          activeSession: null,
+        },
       }),
     );
 
     render(<App runtimeApi={api} />);
 
+    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'Enter' });
+
+    expect(dialog).toHaveAttribute('data-controller-active', 'quick-actions');
     expect(screen.getByText(/running in degraded host mode because the live windows startup path is unavailable/i)).toBeInTheDocument();
-    expect(screen.getAllByText('Summon failed')).toHaveLength(2);
     expect(screen.getByText('controller stack unavailable')).toBeInTheDocument();
     expect(screen.getByText('overlay window missing')).toBeInTheDocument();
+    expect(screen.getByText(/moonlight session inactive/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(dialog).toHaveAttribute('data-controller-selected', 'home');
+    expect(dialog).toHaveAttribute('data-controller-active', 'home');
   });
 });
