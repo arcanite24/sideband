@@ -259,6 +259,78 @@ describe('OverlayShell', () => {
     expect(dialog).toHaveAttribute('data-controller-active', 'quick-actions');
   });
 
+  it('shows assembled summon and plugin failure state from the shared runtime snapshot while remaining navigable', () => {
+    const api = new FakeRuntimeStatusApi(
+      buildState({
+        lifecycle: { phase: 'running', message: 'Resident host running', lastFailure: null },
+        summon: { phase: 'summoned', lastSource: 'controller-default-chord', error: null },
+        overlay: { focused: true },
+        session: {
+          phase: 'active',
+          availability: 'available',
+          source: 'synthetic-fixture',
+          message: 'Moonlight session detected.',
+          activeSession: {
+            title: 'Living Room PC',
+          },
+        },
+        plugins: [createSessionPackSnapshot()],
+      }),
+    );
+
+    render(<App runtimeApi={api} />);
+
+    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    expect(dialog).toHaveAttribute('data-overlay-visible', 'true');
+    expect(dialog).toHaveAttribute('data-overlay-degraded', 'false');
+    expect(screen.getByText(/moonlight session ready: living room pc/i)).toBeInTheDocument();
+
+    api.push(
+      buildState({
+        lifecycle: { phase: 'running', message: 'Resident host running', lastFailure: null },
+        summon: { phase: 'summoned', lastSource: 'controller-default-chord', error: null },
+        overlay: { focused: true },
+        session: {
+          phase: 'active',
+          availability: 'available',
+          source: 'synthetic-fixture',
+          message: 'Moonlight session detected.',
+          activeSession: {
+            title: 'Living Room PC',
+          },
+        },
+        plugins: [
+          createSessionPackSnapshot({
+            health: 'failed',
+            lastError: 'speedhack bridge unavailable',
+            lastAction: {
+              actionId: 'speedhack.toggle',
+              status: 'error',
+              message: 'speedhack bridge unavailable',
+              timestamp: '2026-04-20T23:10:00.000Z',
+            },
+          }),
+        ],
+      }),
+    );
+
+    expect(screen.getByText(/1 plugin pack loaded\. session pack diagnostics stay visible through shared shell surfaces/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    fireEvent.keyDown(dialog, { key: 'Enter' });
+
+    expect(dialog).toHaveAttribute('data-controller-active', 'diagnostics-debug');
+    expect(screen.getAllByText('speedhack bridge unavailable').length).toBeGreaterThan(0);
+    expect(screen.getByText(/speedhack.toggle → error/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(dialog).toHaveAttribute('data-controller-active', 'quick-actions');
+    expect(dialog).toHaveAttribute('data-controller-selected', 'quick-actions');
+  });
+
   it('runs the speedhack surface action and shows an honest unsupported result without crashing the shell', async () => {
     const runPluginAction = vi.fn(async () => ({
       status: 'unsupported' as const,
