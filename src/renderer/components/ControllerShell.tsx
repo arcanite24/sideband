@@ -2,12 +2,14 @@ import React from 'react';
 
 import type { RuntimeSnapshot } from '../../shared/runtime-contract.js';
 import type { ControllerNavigationState, NavigationDestinationState } from '../controller-navigation.js';
+import type { HandheldLayoutState } from '../layout/handheld-layout.js';
 
 export interface ControllerShellProps {
   state: RuntimeSnapshot;
   visible: boolean;
   degraded: boolean;
   navigation: ControllerNavigationState;
+  layout: HandheldLayoutState;
 }
 
 const statusToneByPhase = {
@@ -24,7 +26,7 @@ const summonLabelByPhase: Record<RuntimeSnapshot['summon']['phase'], string> = {
   failed: 'Summon failed',
 };
 
-export function ControllerShell({ state, visible, degraded, navigation }: ControllerShellProps) {
+export function ControllerShell({ state, visible, degraded, navigation, layout }: ControllerShellProps) {
   const activeDestination = navigation.destinations.find((destination) => destination.id === navigation.active) ?? navigation.destinations[0];
   const sessionCopy = getSessionCopy(state);
   const actionHints = getActionHints(state);
@@ -33,10 +35,13 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
   return (
     <section
       aria-label="controller shell"
+      data-layout-mode={layout.mode}
+      data-layout-shell-columns={layout.shellColumns}
+      data-layout-destination-columns={String(layout.destinationColumns)}
       style={{
         width: 'min(100%, 920px)',
-        borderRadius: '32px',
-        padding: '18px',
+        borderRadius: layout.mode === 'compact' ? '26px' : '32px',
+        padding: layout.mode === 'compact' ? '14px' : '18px',
         background: 'linear-gradient(180deg, rgba(7, 14, 28, 0.94), rgba(9, 18, 34, 0.88))',
         boxShadow: '0 20px 70px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
       }}
@@ -44,7 +49,7 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
       <div
         style={{
           borderRadius: '22px',
-          padding: '24px',
+          padding: layout.mode === 'compact' ? '18px' : '24px',
           background: 'linear-gradient(160deg, rgba(11, 24, 44, 0.95), rgba(7, 14, 27, 0.88))',
           boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(4, 9, 19, 0.28)',
         }}
@@ -55,6 +60,7 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
             justifyContent: 'space-between',
             gap: '16px',
             alignItems: 'flex-start',
+            flexDirection: layout.stackedStatus ? 'column' : 'row',
             flexWrap: 'wrap',
           }}
         >
@@ -73,7 +79,7 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
             <h1
               style={{
                 margin: '8px 0 0',
-                fontSize: 'clamp(1.7rem, 3vw, 2.6rem)',
+                fontSize: layout.mode === 'compact' ? '1.9rem' : 'clamp(1.7rem, 3vw, 2.6rem)',
                 lineHeight: 1,
                 textWrap: 'balance',
               }}
@@ -89,10 +95,11 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
           <div
             aria-label="runtime status chips"
             style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'flex-end',
+              display: 'grid',
+              gridTemplateColumns: layout.stackedStatus ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, max-content))',
+              justifyContent: layout.stackedStatus ? 'stretch' : 'flex-end',
               gap: '10px',
+              width: layout.stackedStatus ? '100%' : 'auto',
             }}
           >
             <StatusChip label="Lifecycle" value={state.lifecycle.phase} tone={statusToneByPhase[state.lifecycle.phase]} />
@@ -107,7 +114,7 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
           style={{
             marginTop: '22px',
             display: 'grid',
-            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gridTemplateColumns: `repeat(${layout.destinationColumns}, minmax(0, 1fr))`,
             gap: '12px',
           }}
         >
@@ -125,16 +132,16 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
           style={{
             marginTop: '22px',
             display: 'grid',
-            gridTemplateColumns: '1.15fr 0.85fr',
+            gridTemplateColumns: layout.shellColumns === 'single' ? 'minmax(0, 1fr)' : 'minmax(0, 1.15fr) minmax(0, 0.85fr)',
             gap: '16px',
           }}
         >
           <article
             aria-label={`${activeDestination?.label ?? 'Home'} panel`}
             style={{
-              minHeight: '320px',
+              minHeight: `${layout.panelMinHeight}px`,
               borderRadius: '18px',
-              padding: '22px',
+              padding: layout.mode === 'compact' ? '18px' : '22px',
               background: visible
                 ? 'linear-gradient(155deg, rgba(67, 102, 214, 0.18), rgba(12, 23, 42, 0.9) 58%)'
                 : 'linear-gradient(155deg, rgba(120, 132, 160, 0.08), rgba(12, 23, 42, 0.84) 58%)',
@@ -163,7 +170,7 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
               <p style={{ margin: 0, color: '#8ea4c8', textTransform: 'uppercase', letterSpacing: '0.12em', fontSize: '0.72rem' }}>
                 Selected destination
               </p>
-              <h2 style={{ margin: '8px 0 0', fontSize: '1.8rem' }}>{activeDestination?.label}</h2>
+              <h2 style={{ margin: '8px 0 0', fontSize: layout.mode === 'compact' ? '1.55rem' : '1.8rem' }}>{activeDestination?.label}</h2>
               <p style={{ margin: '10px 0 0', color: '#dbe5f7', lineHeight: 1.55, maxWidth: '34rem' }}>
                 {activeDestination?.description}
               </p>
@@ -172,12 +179,14 @@ export function ControllerShell({ state, visible, degraded, navigation }: Contro
               </p>
             </div>
 
-            {renderActivePanel(activeDestination?.id ?? 'home', state, sessionCopy, actionHints)}
+            {renderActivePanel(activeDestination?.id ?? 'home', state, sessionCopy, actionHints, layout)}
           </article>
 
           <aside
+            aria-label="runtime diagnostics sidebar"
             style={{
               display: 'grid',
+              gridTemplateColumns: `repeat(${layout.diagnosticsColumns}, minmax(0, 1fr))`,
               gap: '16px',
             }}
           >
@@ -208,11 +217,14 @@ function renderActivePanel(
   state: RuntimeSnapshot,
   sessionCopy: ReturnType<typeof getSessionCopy>,
   actionHints: string[],
+  layout: HandheldLayoutState,
 ) {
+  const cardColumns = layout.mode === 'compact' ? 1 : 3;
+
   switch (destination) {
     case 'session':
       return (
-        <div style={{ display: 'grid', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
           <MetricCard label="Session context" value={sessionCopy.context} />
           <MetricCard label="Visibility rule" value={sessionCopy.visibilityRule} />
           <MetricCard label="Active title" value={state.session.activeSession?.title ?? 'No active session title available'} />
@@ -220,7 +232,7 @@ function renderActivePanel(
       );
     case 'quick-actions':
       return (
-        <div style={{ display: 'grid', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
           {actionHints.map((hint) => (
             <MetricCard key={hint} label="Action hint" value={hint} />
           ))}
@@ -228,7 +240,7 @@ function renderActivePanel(
       );
     case 'diagnostics':
       return (
-        <div style={{ display: 'grid', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
           <MetricCard label="Runtime phase" value={state.lifecycle.phase} />
           <MetricCard label="Last summon result" value={summonLabelByPhase[state.summon.phase]} />
           <MetricCard label="Chord source" value={state.summon.lastSource ?? 'Waiting for L3 + R3'} />
@@ -238,7 +250,7 @@ function renderActivePanel(
     case 'home':
     default:
       return (
-        <div style={{ display: 'grid', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cardColumns}, minmax(0, 1fr))`, gap: '12px' }}>
           <MetricCard label="Runtime message" value={state.lifecycle.message} />
           <MetricCard label="Session summary" value={sessionCopy.summary} />
           <MetricCard label="Primary action" value={actionHints[0] ?? 'Keep the shell available and visible.'} />

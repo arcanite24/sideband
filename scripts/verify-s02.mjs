@@ -7,8 +7,13 @@ const requiredPaths = [
   'src/host/runtime.ts',
   'src/shared/runtime-contract.ts',
   'src/main.ts',
+  'src/renderer/components/OverlayShell.tsx',
+  'src/renderer/components/ControllerShell.tsx',
+  'src/renderer/layout/handheld-layout.ts',
   'tests/host/runtime.test.ts',
   'tests/host/session-state.test.ts',
+  'tests/renderer/overlay-shell.test.tsx',
+  'tests/renderer/handheld-layout.test.tsx',
 ];
 
 async function exists(path) {
@@ -35,4 +40,4 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-console.log('S02 verification passed: session-aware runtime contract artifacts are present.');
+console.log('S02 verification passed: session-aware runtime and handheld shell artifacts are present.');

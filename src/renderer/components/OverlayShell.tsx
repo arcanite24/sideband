@@ -7,6 +7,7 @@ import {
   syncControllerNavigationWithSnapshot,
   type ControllerIntent,
 } from '../controller-navigation.js';
+import { resolveHandheldLayout } from '../layout/handheld-layout.js';
 import { ControllerShell } from './ControllerShell.js';
 
 export interface OverlayShellProps {
@@ -15,14 +16,39 @@ export interface OverlayShellProps {
   fallbackState?: RuntimeSnapshot;
 }
 
+function getViewportWidth() {
+  if (typeof window === 'undefined') {
+    return 1280;
+  }
+
+  return window.innerWidth;
+}
+
 export function OverlayShell({ state, visible, fallbackState }: OverlayShellProps) {
   const rootRef = useRef<HTMLElement | null>(null);
   const snapshot = fallbackState ?? state;
   const [navigation, setNavigation] = useState(() => createControllerNavigationState(state));
+  const [viewportWidth, setViewportWidth] = useState(() => getViewportWidth());
 
   useEffect(() => {
     setNavigation((current) => syncControllerNavigationWithSnapshot(current, state));
   }, [state]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const syncViewport = () => {
+      setViewportWidth(window.innerWidth);
+    };
+
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => {
+      window.removeEventListener('resize', syncViewport);
+    };
+  }, []);
 
   useEffect(() => {
     if (visible) {
@@ -34,6 +60,8 @@ export function OverlayShell({ state, visible, fallbackState }: OverlayShellProp
     () => state.lifecycle.phase === 'startup-failed' || state.summon.phase === 'failed' || !state.overlay.focused,
     [state.lifecycle.phase, state.overlay.focused, state.summon.phase],
   );
+
+  const layout = useMemo(() => resolveHandheldLayout({ viewportWidth }), [viewportWidth]);
 
   const supportMessage = state.lifecycle.phase === 'startup-failed'
     ? 'Running in degraded host mode because the live Windows startup path is unavailable.'
@@ -93,12 +121,17 @@ export function OverlayShell({ state, visible, fallbackState }: OverlayShellProp
       data-overlay-degraded={degraded ? 'true' : 'false'}
       data-controller-selected={navigation.selected}
       data-controller-active={navigation.active}
+      data-layout-mode={layout.mode}
+      data-layout-shell-columns={layout.shellColumns}
+      data-layout-destination-columns={String(layout.destinationColumns)}
+      data-layout-diagnostics-columns={String(layout.diagnosticsColumns)}
+      data-layout-stacked-status={layout.stackedStatus ? 'true' : 'false'}
       onKeyDown={handleKeyDown}
       style={{
         minHeight: '100vh',
         display: 'grid',
         placeItems: 'center',
-        padding: '24px',
+        padding: layout.mode === 'compact' ? '16px' : '24px',
         background: visible
           ? 'radial-gradient(circle at top, rgba(73, 116, 255, 0.18), transparent 42%), #07111f'
           : 'linear-gradient(180deg, #050b14 0%, #08101d 100%)',
@@ -116,7 +149,8 @@ export function OverlayShell({ state, visible, fallbackState }: OverlayShellProp
             justifyContent: 'space-between',
             gap: '16px',
             flexWrap: 'wrap',
-            alignItems: 'center',
+            flexDirection: layout.stackedStatus ? 'column' : 'row',
+            alignItems: layout.stackedStatus ? 'flex-start' : 'center',
             padding: '12px 14px',
             borderRadius: '18px',
             background: 'rgba(8, 15, 27, 0.78)',
@@ -145,7 +179,7 @@ export function OverlayShell({ state, visible, fallbackState }: OverlayShellProp
           {sessionBanner}
         </div>
 
-        <ControllerShell state={state} visible={visible} degraded={degraded} navigation={navigation} />
+        <ControllerShell state={state} visible={visible} degraded={degraded} navigation={navigation} layout={layout} />
       </div>
     </main>
   );

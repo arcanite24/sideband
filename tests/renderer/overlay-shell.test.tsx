@@ -61,6 +61,7 @@ function buildState(overrides: Partial<RuntimeSnapshot>): RuntimeSnapshot {
 describe('OverlayShell', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
+    window.innerWidth = 1280;
   });
 
   it('renders an idle parked shell with controller guidance and unknown-session fallback messaging', () => {
@@ -87,6 +88,9 @@ describe('OverlayShell', () => {
     expect(dialog).toHaveAttribute('data-overlay-degraded', 'true');
     expect(dialog).toHaveAttribute('data-controller-selected', 'home');
     expect(dialog).toHaveAttribute('data-controller-active', 'home');
+    expect(dialog).toHaveAttribute('data-layout-mode', 'comfortable');
+    expect(dialog).toHaveAttribute('data-layout-shell-columns', 'split');
+    expect(dialog).toHaveAttribute('data-layout-destination-columns', '4');
     expect(screen.getByText(/d-pad left\/right changes selection/i)).toBeInTheDocument();
     expect(screen.getAllByText(/moonlight session detection is not available in this environment yet/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/detection support is limited in this environment, but shell navigation remains available/i)).toBeInTheDocument();
@@ -94,6 +98,42 @@ describe('OverlayShell', () => {
     expect(
       screen.getByText(/overlay shell is rendered, but live windows focus hooks are unavailable/i),
     ).toBeInTheDocument();
+  });
+
+  it('adapts to narrow handheld widths while keeping fallback messaging visible', () => {
+    window.innerWidth = 640;
+
+    const api = new FakeRuntimeStatusApi(
+      buildState({
+        lifecycle: { phase: 'running', message: 'Resident host running', lastFailure: null },
+        summon: { phase: 'idle', lastSource: null, error: null },
+        overlay: { focused: false },
+        session: {
+          phase: 'inactive',
+          availability: 'degraded',
+          source: 'host-session-probe',
+          message: 'Moonlight session probe succeeded, but no active session is present.',
+          activeSession: null,
+        },
+      }),
+    );
+
+    render(<App runtimeApi={api} />);
+
+    const dialog = screen.getByRole('dialog', { name: /handheld helper overlay shell/i });
+    expect(dialog).toHaveAttribute('data-layout-mode', 'compact');
+    expect(dialog).toHaveAttribute('data-layout-shell-columns', 'single');
+    expect(dialog).toHaveAttribute('data-layout-destination-columns', '1');
+    expect(dialog).toHaveAttribute('data-layout-diagnostics-columns', '1');
+    expect(dialog).toHaveAttribute('data-layout-stacked-status', 'true');
+    expect(screen.getByText(/moonlight session inactive\. session panels stay limited/i)).toBeInTheDocument();
+
+    const controllerShell = screen.getByLabelText('controller shell');
+    expect(controllerShell).toHaveAttribute('data-layout-mode', 'compact');
+    expect(controllerShell).toHaveAttribute('data-layout-destination-columns', '1');
+
+    const diagnosticsSidebar = screen.getByLabelText(/runtime diagnostics sidebar/i);
+    expect(diagnosticsSidebar).toBeInTheDocument();
   });
 
   it('renders summoned state with active session context and controller-selectable destinations', () => {
