@@ -1,6 +1,7 @@
 import type { HostRuntimeState } from '../host/types.js';
 
 export type RuntimeSnapshot = HostRuntimeState;
+export type RuntimePluginSnapshot = RuntimeSnapshot['plugins'][number];
 
 export interface RuntimeStatusApi {
   getState(): RuntimeSnapshot;
@@ -31,5 +32,6 @@ export function createDefaultRuntimeSnapshot(): RuntimeSnapshot {
       message: 'Moonlight session detection is not available in this environment yet.',
       activeSession: null,
     },
+    plugins: [],
   };
 }

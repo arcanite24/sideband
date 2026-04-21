@@ -48,12 +48,18 @@ export interface SessionStateEvent extends DiagnosticsEventBase {
   session: SessionContext;
 }
 
+export interface PluginRuntimeEvent extends DiagnosticsEventBase {
+  type: 'plugin-runtime';
+  plugins: PluginRuntimeSnapshotEntry[];
+}
+
 export type DiagnosticsEvent =
   | LifecycleEvent
   | SummonAttemptEvent
   | OverlayFocusEvent
   | StartupFailureEvent
-  | SessionStateEvent;
+  | SessionStateEvent
+  | PluginRuntimeEvent;
 
 export interface HostRuntimeState {
   lifecycle: {
@@ -70,4 +76,5 @@ export interface HostRuntimeState {
     focused: boolean;
   };
   session: SessionContext;
+  plugins: PluginRuntimeSnapshotEntry[];
 }

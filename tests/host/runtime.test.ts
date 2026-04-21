@@ -55,10 +55,12 @@ describe('ResidentRuntime', () => {
       },
     });
 
-    expect(runtime.diagnostics.getEvents().map((event) => event.type)).toEqual([
-      'resident-lifecycle',
-      'resident-lifecycle',
-    ]);
+    const eventTypes = runtime.diagnostics.getEvents().map((event) => event.type);
+
+    expect(eventTypes).toEqual(
+      expect.arrayContaining(['plugin-runtime', 'resident-lifecycle', 'resident-lifecycle']),
+    );
+    expect(eventTypes.filter((type) => type === 'resident-lifecycle')).toHaveLength(2);
   });
 
   it('records startup failure metadata for later inspection', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMainRuntime, createRuntimeStatusApi } from '../../src/main.js';
+import type { RuntimeSnapshot } from '../../src/shared/runtime-contract.js';
 import { ResidentRuntime } from '../../src/host/runtime.js';
 import type { InputAdapter, SummonPort } from '../../src/host/summon-service.js';
 import type { SessionContext } from '../../src/host/types.js';
@@ -24,8 +25,9 @@ function createRuntime() {
 }
 
 describe('session-aware runtime state', () => {
-  it('publishes explicit unknown session context by default instead of inventing an active session', () => {
+  it('publishes explicit unknown session context by default instead of inventing an active session', async () => {
     const runtime = createRuntime();
+    await runtime.start();
 
     expect(runtime.getState().session).toEqual({
       phase: 'unknown',
@@ -36,8 +38,9 @@ describe('session-aware runtime state', () => {
     });
   });
 
-  it('allows the host to publish inactive capability-oriented session context', () => {
+  it('allows the host to publish inactive capability-oriented session context', async () => {
     const runtime = createRuntime();
+    await runtime.start();
     const inactive: SessionContext = {
       phase: 'inactive',
       availability: 'degraded',
@@ -59,8 +62,9 @@ describe('session-aware runtime state', () => {
     );
   });
 
-  it('streams active session updates through RuntimeStatusApi subscribers without exposing external identifiers', () => {
+  it('streams active session updates through RuntimeStatusApi subscribers without exposing external identifiers', async () => {
     const runtime = createRuntime();
+    await runtime.start();
     const api = createRuntimeStatusApi(runtime);
     const seen = [api.getState()];
     const unsubscribe = api.subscribe((state) => {
@@ -102,5 +106,23 @@ describe('session-aware runtime state', () => {
         'Moonlight session detection has not been wired on this host yet, so shell availability stays independent of session context.',
       activeSession: null,
     });
+  });
+
+  it('publishes built-in plugin diagnostics through the shared runtime snapshot', async () => {
+    const runtime = createMainRuntime();
+    await runtime.start();
+
+    const snapshot: RuntimeSnapshot = runtime.getState();
+
+    expect(snapshot.plugins).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          pluginId: 'session-pack',
+          lifecycle: 'ready',
+          health: 'healthy',
+          actions: expect.arrayContaining([expect.objectContaining({ id: 'speedhack.toggle' })]),
+        }),
+      ]),
+    );
   });
 });

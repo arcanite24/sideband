@@ -1,0 +1,72 @@
+export type PluginCapability = 'session-read' | 'session-action';
+export type PluginHealth = 'healthy' | 'degraded' | 'failed';
+export type PluginLifecyclePhase = 'registered' | 'bootstrapping' | 'ready' | 'bootstrap-failed';
+export type PluginActionStatus = 'ok' | 'unsupported' | 'error';
+
+export interface PluginManifestActionDefinition {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface PluginManifest {
+  id: string;
+  version: string;
+  displayName: string;
+  description: string;
+  capabilities: PluginCapability[];
+  actions: PluginManifestActionDefinition[];
+  bootstrap(context: PluginBootstrapContext): Promise<PluginInstance>;
+}
+
+export interface PluginActionRequest {
+  actionId: string;
+}
+
+export interface PluginActionResult {
+  status: PluginActionStatus;
+  message: string;
+}
+
+export interface PluginActionContext {
+  getSessionContext(): PluginSessionContext;
+}
+
+export interface PluginSessionContext {
+  phase: 'unknown' | 'inactive' | 'active';
+  availability: 'unavailable' | 'degraded' | 'available';
+  title: string | null;
+}
+
+export interface PluginBootstrapContext {
+  getSessionContext(): PluginSessionContext;
+ }
+
+export interface PluginInstance {
+  runAction(request: PluginActionRequest, context: PluginActionContext): Promise<PluginActionResult>;
+}
+
+export interface PluginDescriptor {
+  manifest: PluginManifest;
+  source: 'built-in';
+}
+
+export interface PluginActionSnapshot {
+  actionId: string;
+  status: PluginActionStatus;
+  message: string;
+  timestamp: string;
+}
+
+export interface PluginRuntimeSnapshotEntry {
+  pluginId: string;
+  displayName: string;
+  version: string;
+  source: 'built-in';
+  capabilities: PluginCapability[];
+  lifecycle: PluginLifecyclePhase;
+  health: PluginHealth;
+  actions: PluginManifestActionDefinition[];
+  lastError: string | null;
+  lastAction: PluginActionSnapshot | null;
+}

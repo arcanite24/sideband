@@ -5,6 +5,7 @@ import type {
   SessionContext,
   SummonPhase,
 } from './types.js';
+import type { PluginRuntimeSnapshotEntry } from '../plugins/manifest.js';
 
 function isoNow() {
   return new Date().toISOString();
@@ -39,6 +40,7 @@ export class DiagnosticsStore {
       focused: false,
     },
     session: createDefaultSessionContext(),
+    plugins: [],
   };
 
   recordLifecycle(phase: HostLifecyclePhase, message: string, error?: string) {
@@ -138,6 +140,20 @@ export class DiagnosticsStore {
       type: 'session-state',
       timestamp: isoNow(),
       session: structuredClone(session),
+    });
+    this.emit();
+  }
+
+  recordPluginRuntime(plugins: PluginRuntimeSnapshotEntry[]) {
+    this.state = {
+      ...this.state,
+      plugins: structuredClone(plugins),
+    };
+
+    this.events.push({
+      type: 'plugin-runtime',
+      timestamp: isoNow(),
+      plugins: structuredClone(plugins),
     });
     this.emit();
   }
