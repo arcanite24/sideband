@@ -4,10 +4,15 @@ import { SummonService } from './summon-service.js';
 import type { PluginActionResult, PluginCapabilityStatus, PluginSpeedhackRequest } from '../plugins/manifest.js';
 import { PluginRuntime } from '../plugins/runtime.js';
 import { createBuiltInPluginDescriptors } from '../plugins/session-pack.js';
-import type { SessionContext } from './types.js';
+import type { RuntimeDiagnosticsPersistence, SessionContext } from './types.js';
+
+function isoNow() {
+  return new Date().toISOString();
+}
 
 export interface ResidentRuntimeDependencies {
   diagnostics?: DiagnosticsStore;
+  diagnosticsPersistence?: RuntimeDiagnosticsPersistence;
   input: InputAdapter;
   port: SummonPort;
   startup?: () => Promise<void>;
@@ -21,7 +26,8 @@ export class ResidentRuntime {
   readonly pluginRuntime: PluginRuntime;
 
   constructor(private readonly dependencies: ResidentRuntimeDependencies) {
-    this.diagnostics = dependencies.diagnostics ?? new DiagnosticsStore();
+    this.diagnostics =
+      dependencies.diagnostics ?? new DiagnosticsStore(dependencies.diagnosticsPersistence);
     this.summonService = new SummonService({
       diagnostics: this.diagnostics,
       input: dependencies.input,
@@ -42,6 +48,14 @@ export class ResidentRuntime {
   }
 
   async start() {
+    const recovered = await this.diagnostics.hydrateFromPersistence();
+    this.diagnostics.recordRestartMetadata({
+      recordedAt: isoNow(),
+      restartCount: recovered?.restartCount ?? this.diagnostics.getState().recovery.restartCount,
+      hydratedFromPersistence: Boolean(recovered),
+      recoveredAt: recovered?.lastRecoveredAt ?? null,
+      recoveredFailure: recovered?.lastRecoveredFailure ?? null,
+    });
     this.diagnostics.recordLifecycle('starting', 'Resident host starting');
 
     try {
@@ -49,26 +63,34 @@ export class ResidentRuntime {
       await this.pluginRuntime.initialize();
       this.summonService.start();
       this.diagnostics.recordLifecycle('running', 'Resident host running');
+      if (this.diagnostics.getState().recovery.lastRecoveredFailure) {
+        this.diagnostics.recordRecoverySuccess();
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.diagnostics.recordStartupFailure('start', message);
       this.diagnostics.recordLifecycle('startup-failed', 'Resident host failed to start', message);
+      await this.diagnostics.flushPersistence();
       throw error;
     }
   }
 
-  stop() {
+  async stop() {
     this.summonService.stop();
     this.diagnostics.recordLifecycle('idle', 'Resident host stopped');
     this.diagnostics.recordOverlayFocus(false);
+    this.diagnostics.recordShutdown();
+    await this.diagnostics.flushPersistence();
   }
 
   publishSessionState(session: SessionContext) {
     this.diagnostics.recordSessionState(session);
   }
 
-  runPluginAction(pluginId: string, actionId: string): Promise<PluginActionResult> {
-    return this.pluginRuntime.runAction(pluginId, { actionId });
+  async runPluginAction(pluginId: string, actionId: string): Promise<PluginActionResult> {
+    const result = await this.pluginRuntime.runAction(pluginId, { actionId });
+    await this.diagnostics.flushPersistence();
+    return result;
   }
 
   getState() {

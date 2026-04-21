@@ -1,3 +1,5 @@
+import type { PluginRuntimeSnapshotEntry } from '../plugins/manifest.js';
+
 export type HostLifecyclePhase = 'idle' | 'starting' | 'running' | 'startup-failed';
 export type SummonPhase = 'idle' | 'pending' | 'summoned' | 'failed';
 export type SessionPhase = 'unknown' | 'inactive' | 'active';
@@ -12,6 +14,52 @@ export interface SessionContext {
   activeSession: {
     title: string;
   } | null;
+}
+
+export interface RuntimeRecoveryState {
+  persistedAt: string | null;
+  lastRecoveredAt: string | null;
+  lastShutdownAt: string | null;
+  restartCount: number;
+  hydratedFromPersistence: boolean;
+  lastRecoveredFailure: string | null;
+}
+
+export interface HostRuntimeState {
+  lifecycle: {
+    phase: HostLifecyclePhase;
+    message: string;
+    lastFailure: string | null;
+  };
+  summon: {
+    phase: SummonPhase;
+    lastSource: string | null;
+    error: string | null;
+  };
+  overlay: {
+    focused: boolean;
+  };
+  session: SessionContext;
+  plugins: PluginRuntimeSnapshotEntry[];
+  recovery: RuntimeRecoveryState;
+}
+
+export interface PersistedDiagnosticsSnapshot {
+  version: 1;
+  state: HostRuntimeState;
+}
+
+export interface RuntimeDiagnosticsPersistence {
+  load(): Promise<PersistedDiagnosticsSnapshot | null>;
+  save(snapshot: PersistedDiagnosticsSnapshot): Promise<void>;
+}
+
+export interface RuntimeRestartMetadata {
+  recordedAt: string;
+  restartCount: number;
+  hydratedFromPersistence: boolean;
+  recoveredAt: string | null;
+  recoveredFailure: string | null;
 }
 
 export interface DiagnosticsEventBase {
@@ -53,28 +101,40 @@ export interface PluginRuntimeEvent extends DiagnosticsEventBase {
   plugins: PluginRuntimeSnapshotEntry[];
 }
 
+export interface DiagnosticsHydratedEvent extends DiagnosticsEventBase {
+  type: 'diagnostics-hydrated';
+  persistedAt: string | null;
+  lastShutdownAt: string | null;
+  restartCount: number;
+  recoveredFailure: string | null;
+}
+
+export interface RuntimeRestartEvent extends DiagnosticsEventBase {
+  type: 'runtime-restart';
+  restartCount: number;
+  hydratedFromPersistence: boolean;
+  recoveredAt: string | null;
+  recoveredFailure: string | null;
+}
+
+export interface RuntimeShutdownEvent extends DiagnosticsEventBase {
+  type: 'runtime-shutdown';
+  restartCount: number;
+}
+
+export interface RecoverySuccessEvent extends DiagnosticsEventBase {
+  type: 'recovery-success';
+  message: string;
+}
+
 export type DiagnosticsEvent =
   | LifecycleEvent
   | SummonAttemptEvent
   | OverlayFocusEvent
   | StartupFailureEvent
   | SessionStateEvent
-  | PluginRuntimeEvent;
-
-export interface HostRuntimeState {
-  lifecycle: {
-    phase: HostLifecyclePhase;
-    message: string;
-    lastFailure: string | null;
-  };
-  summon: {
-    phase: SummonPhase;
-    lastSource: string | null;
-    error: string | null;
-  };
-  overlay: {
-    focused: boolean;
-  };
-  session: SessionContext;
-  plugins: PluginRuntimeSnapshotEntry[];
-}
+  | PluginRuntimeEvent
+  | DiagnosticsHydratedEvent
+  | RuntimeRestartEvent
+  | RuntimeShutdownEvent
+  | RecoverySuccessEvent;
