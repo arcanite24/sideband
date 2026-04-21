@@ -6,12 +6,18 @@ const requiredFiles = [
   'tsconfig.json',
   'vitest.config.ts',
   'src/main.ts',
+  'src/preload.ts',
+  'src/shared/runtime-contract.ts',
   'src/host/runtime.ts',
   'src/host/summon-service.ts',
   'src/host/input/chord-detector.ts',
   'src/host/diagnostics.ts',
+  'src/renderer/main.tsx',
+  'src/renderer/App.tsx',
+  'src/renderer/components/OverlayShell.tsx',
   'tests/host/runtime.test.ts',
   'tests/host/chord-detector.test.ts',
+  'tests/renderer/overlay-shell.test.tsx',
 ];
 
 const missing = [];

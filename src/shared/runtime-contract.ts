@@ -1,0 +1,28 @@
+import type { HostRuntimeState } from '../host/types.js';
+
+export type RuntimeSnapshot = HostRuntimeState;
+
+export interface RuntimeStatusApi {
+  getState(): RuntimeSnapshot;
+  subscribe(listener: (state: RuntimeSnapshot) => void): () => void;
+}
+
+export const runtimeStatusChannel = 'handheld-helper:runtime-status';
+
+export function createDefaultRuntimeSnapshot(): RuntimeSnapshot {
+  return {
+    lifecycle: {
+      phase: 'idle',
+      message: 'Resident host idle',
+      lastFailure: null,
+    },
+    summon: {
+      phase: 'idle',
+      lastSource: null,
+      error: null,
+    },
+    overlay: {
+      focused: false,
+    },
+  };
+}

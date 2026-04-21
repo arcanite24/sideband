@@ -1,5 +1,6 @@
 import { ResidentRuntime } from './host/runtime.js';
 import type { InputAdapter, SummonPort } from './host/summon-service.js';
+import type { RuntimeStatusApi } from './shared/runtime-contract.js';
 
 class NullInputAdapter implements InputAdapter {
   subscribe() {
@@ -22,6 +23,17 @@ export function createMainRuntime() {
     input: new NullInputAdapter(),
     port: new LoggingSummonPort(),
   });
+}
+
+export function createRuntimeStatusApi(runtime: ResidentRuntime): RuntimeStatusApi {
+  return {
+    getState() {
+      return runtime.getState();
+    },
+    subscribe(listener) {
+      return runtime.diagnostics.subscribe(listener);
+    },
+  };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

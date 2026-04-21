@@ -11,6 +11,7 @@ function isoNow() {
 
 export class DiagnosticsStore {
   private readonly events: DiagnosticsEvent[] = [];
+  private readonly listeners = new Set<(state: HostRuntimeState) => void>();
 
   private state: HostRuntimeState = {
     lifecycle: {
@@ -45,6 +46,7 @@ export class DiagnosticsStore {
       message,
       error,
     });
+    this.emit();
   }
 
   recordStartupFailure(stage: string, error: string) {
@@ -63,6 +65,7 @@ export class DiagnosticsStore {
       stage,
       error,
     });
+    this.emit();
   }
 
   recordSummonAttempt(source: string, allowed: boolean, reason: 'accepted' | 'already-pending') {
@@ -82,6 +85,7 @@ export class DiagnosticsStore {
       allowed,
       reason,
     });
+    this.emit();
   }
 
   recordSummonResult(phase: Extract<SummonPhase, 'summoned' | 'failed'>, source: string, error?: string) {
@@ -93,6 +97,7 @@ export class DiagnosticsStore {
         error: phase === 'failed' ? error ?? 'Unknown summon failure' : null,
       },
     };
+    this.emit();
   }
 
   recordOverlayFocus(focused: boolean) {
@@ -108,6 +113,16 @@ export class DiagnosticsStore {
       timestamp: isoNow(),
       focused,
     });
+    this.emit();
+  }
+
+  subscribe(listener: (state: HostRuntimeState) => void) {
+    this.listeners.add(listener);
+    listener(this.getState());
+
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   getState(): HostRuntimeState {
@@ -116,5 +131,12 @@ export class DiagnosticsStore {
 
   getEvents(): DiagnosticsEvent[] {
     return structuredClone(this.events);
+  }
+
+  private emit() {
+    const snapshot = this.getState();
+    for (const listener of this.listeners) {
+      listener(snapshot);
+    }
   }
 }
